@@ -179,10 +179,10 @@ async function addCheckin(user, body) {
   if (!reflection) bad("Add a few thoughts on what you accomplished today.");
 
   // Photos go to file storage first; the row records where (proof_storage) and the file's ref.
+  // If the storage service is down, put() falls back to Postgres and says so in `provider`.
   let value = proof.value, storedIn = null;
   if (proof.type === "photo") {
-    storedIn = storage.id;
-    value = await storage.put(`proof/${user.id}/${randomUUID()}.jpg`, proof.bytes, "image/jpeg");
+    ({ provider: storedIn, ref: value } = await storage.put(`proof/${user.id}/${randomUUID()}.jpg`, proof.bytes, "image/jpeg"));
   }
   try {
     const { rows } = await pool.query(

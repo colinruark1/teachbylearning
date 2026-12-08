@@ -1,14 +1,7 @@
 /* Onboarding (onboarding.html) and Today (today.html). Builds on the tokens and
    components in styles.css. Habit color comes from an inline --hue per element. */
 
-:root {
-  --wa: #1f8f4e;          /* WhatsApp-ish green, darkened for contrast with white text */
-  --wa-hover: #187540;
-  --ok: #2e7d32;
-  --ok-bg: #e7f1e3;
-  --habit-sat: 55%;
-  --habit-light: 42%;
-}
+/* Colors, including --habit-sat/--habit-light, live in palette.css. */
 
 .habits-page { font-size: 14px; }
 .habits-page [hidden] { display: none !important; }
@@ -23,7 +16,7 @@
   display: grid; place-items: center;
   border-radius: 8px;
   background: hsl(var(--hue), var(--habit-sat), var(--habit-light));
-  color: #fff;
+  color: var(--on-color);
 }
 .habit-icon .ico { width: 22px; height: 22px; }
 .habit-icon--sm { width: 30px; height: 30px; border-radius: 6px; }
@@ -72,7 +65,7 @@
   transition: border-color .12s, background .12s;
 }
 .habit-pick:hover { border-color: var(--input-border-hover); }
-.habit-pick[aria-pressed="true"] { border-color: var(--accent); background: #fff; }
+.habit-pick[aria-pressed="true"] { border-color: var(--accent); background: var(--surface); }
 .habit-pick__text { display: flex; flex-direction: column; gap: 2px; padding-right: 22px; }
 .habit-pick__name { font-size: 16px; font-weight: 700; }
 .habit-pick__tag { color: var(--text-muted); font-size: 13px; }
@@ -83,7 +76,7 @@
   border: 2px solid var(--input-border);
   color: transparent;
 }
-.habit-pick[aria-pressed="true"] .habit-pick__check { background: var(--accent); border-color: var(--accent); color: #fff; }
+.habit-pick[aria-pressed="true"] .habit-pick__check { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 /* Step 2: commitments */
 .commits { display: flex; flex-direction: column; gap: 16px; margin-top: 24px; }
@@ -123,7 +116,7 @@
   font-weight: 700;
 }
 .day:hover { border-color: var(--input-border-hover); }
-.day[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.day[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 /* Step 3: reminders */
 .ob__reminders { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; margin-top: 24px; }
@@ -136,7 +129,7 @@
 .phone-actions .link-btn { padding: 0; }
 .phone-fine { font-size: 12px; }
 .say-hi { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 14px; border-radius: 8px; background: var(--bg); border: 1px dashed var(--input-border); }
-.btn--wa { background: var(--wa); color: #fff; }
+.btn--wa { background: var(--wa); color: var(--on-color); }
 .btn--wa:hover { background: var(--wa-hover); }
 .notice {
   display: flex; align-items: center; gap: 10px;
@@ -159,16 +152,16 @@
 .ping__time { align-self: center; color: var(--text-muted); font-size: 12px; font-weight: 600; }
 .ping__bubble {
   padding: 10px 12px;
-  background: #fff;
+  background: var(--surface);
   border-radius: 12px 12px 12px 4px;
-  box-shadow: 0 1px 2px rgba(74, 44, 29, .12);
+  box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / .12);
   font-size: 13px;
 }
 .ping__quote { display: block; margin-top: 6px; color: var(--text-muted); font-style: italic; }
 .ping__buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .ping__buttons span {
   padding: 6px; border-radius: 8px; text-align: center;
-  background: #fff; box-shadow: 0 1px 2px rgba(74, 44, 29, .12);
+  background: var(--surface); box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / .12);
   color: var(--wa); font-size: 12px; font-weight: 600;
 }
 
@@ -233,7 +226,7 @@
 
 .seg { display: inline-flex; align-self: flex-start; padding: 3px; gap: 2px; background: var(--bg-hover); border-radius: 8px; }
 .seg__btn { padding: 5px 14px; border-radius: 6px; font-weight: 600; color: var(--text-muted); }
-.seg__btn[aria-pressed="true"] { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgba(74, 44, 29, .15); }
+.seg__btn[aria-pressed="true"] { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / .15); }
 
 .proof-field { width: 100%; }
 .proof-text { font-family: Georgia, "Times New Roman", serif; font-size: 15px; line-height: 1.6; }

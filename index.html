@@ -7,9 +7,11 @@
   <meta name="description" content="The 1% get 1% better every day at the skills they love. Practice live, share progress, and compound." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="stream-platform/styles.css?v=8" />
-  <link rel="stylesheet" href="landing.css?v=2" />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="stream-platform/palette.css?v=2" />
+  <link rel="stylesheet" href="stream-platform/styles.css?v=9" />
+  <link rel="stylesheet" href="landing.css?v=7" />
+  <script src="stream-platform/palette-chooser.js?v=1"></script>
 </head>
 <body class="landing">
   <header class="lnav">
@@ -24,10 +26,10 @@
       </svg>
       <span>Teach by Learning</span>
     </a>
-    <nav class="lnav__links" aria-label="Sections">
-      <a href="#math">The 1%</a>
-      <a href="#how">How it works</a>
-      <a href="#skills">Skills</a>
+    <nav class="lnav__links" aria-label="Pages">
+      <a href="growth.html">Growth</a>
+      <a href="how-we-help.html">How We Help</a>
+      <a href="companies.html">Companies</a>
     </nav>
     <div class="lnav__actions">
       <button class="btn btn--secondary" data-open-login>Log In</button>
@@ -35,120 +37,102 @@
     </div>
   </header>
 
-  <main>
+  <main class="sheet">
+    <p class="sheet__date">Date:<span id="sheetDate"></span></p>
+
     <!-- Hero -->
     <section class="hero-l">
+      <p class="margin-note" aria-hidden="true">p. 1</p>
       <div class="hero-l__copy">
         <p class="eyebrow">For people who practice on purpose</p>
-        <h1 class="hero-l__title">Become that person.</h1>
-        <p class="hero-l__lede">
+        <h1 class="hero-l__title" data-rule>Become <span data-mark="underline">that person.</span></h1>
+        <p class="hero-l__lede" data-rule>
           Students often do whatever it takes to find a job in their field. Very few try to become the person that works in that field. There's a huge difference.
         </p>
-        <p class="hero-l__lede">
-          What happens when you get the job, but you haven't built the skills necessary to excel there? Will you be able to hold that title long term?
+        <p class="hero-l__lede" data-rule>
+          What happens when you get the job, but you haven't built the skills necessary to excel there? Will you be able to hold that position long term?
         </p>
-        <p class="hero-l__lede">
+        <p class="hero-l__lede" data-rule>
           You suddenly decide that industry doesn't look how you thought it would. You want to switch careers, but you don't have the skills to do so. Can a recruiter see the hard-working person you are in a different industry?
         </p>
         <div class="hero-l__cta">
           <button class="btn btn--primary btn--lg" data-open-login data-mode="signup">Start your streak</button>
           <button class="btn btn--ghost btn--lg" data-open-login>Log in</button>
+          <span class="start-here" aria-hidden="true">
+            <svg viewBox="0 0 54 30"><path d="M52 20C40 26 22 26 6 14"/><path d="M6 14l9 0M6 14l3 8"/></svg>
+            start here
+          </span>
         </div>
         <ul class="hero-l__stats" id="heroStats"></ul>
       </div>
 
-      <figure class="curve" aria-labelledby="curveCap">
+      <figure class="curve tape" aria-labelledby="curveCap">
         <svg class="curve__svg" viewBox="0 0 400 260" role="img" aria-label="Over 365 days, improving 1% daily compounds to 37.8 times, while declining 1% daily falls to 0.03 times.">
           <line class="curve__base" x1="30" y1="230" x2="390" y2="230" />
           <path class="curve__down" id="curveDown" d="" />
           <path class="curve__up" id="curveUp" d="" />
           <circle class="curve__dot" id="curveDot" r="5" cx="390" cy="20" />
+          <text class="curve__note" x="372" y="26" text-anchor="end" aria-hidden="true">you, a year from now</text>
+          <text class="curve__note curve__note--down" x="210" y="252" text-anchor="middle" aria-hidden="true">doing nothing</text>
           <text class="curve__lbl" x="30" y="250">Day 1</text>
           <text class="curve__lbl" x="390" y="250" text-anchor="end">Day 365</text>
         </svg>
         <figcaption id="curveCap" class="curve__cap">
-          <span class="curve__big">37.8×</span>
+          <span class="curve__big" data-mark="circle">37.8×</span>
           <span><b>1.01<sup>365</sup></b> — one percent a day, for one year.</span>
         </figcaption>
       </figure>
     </section>
 
-    <!-- The math -->
-    <section class="band" id="math">
-      <div class="wrap">
-        <h2 class="section-title">Small gains. Ridiculous results.</h2>
-        <p class="section-sub">You don't need a breakthrough. You need tomorrow to be slightly better than today.</p>
-        <div class="math">
-          <div class="math__card math__card--up">
-            <span class="math__eq">1.01<sup>365</sup></span>
-            <span class="math__res">= 37.8</span>
-            <p>Get 1% better every day and you end the year nearly <b>38 times</b> better than you started.</p>
-          </div>
-          <div class="math__card">
-            <span class="math__eq">1.00<sup>365</sup></span>
-            <span class="math__res">= 1.00</span>
-            <p>Stand still and a year later you're exactly where you began.</p>
-          </div>
-          <div class="math__card math__card--down">
-            <span class="math__eq">0.99<sup>365</sup></span>
-            <span class="math__res">= 0.03</span>
-            <p>Slip 1% a day and almost all of it is gone. Skills fade without practice.</p>
-          </div>
-        </div>
-
-        <div class="calc">
-          <label class="calc__label" for="calcDays">See your compounding after <output id="calcDaysOut">90</output> days of 1% gains</label>
-          <input id="calcDays" type="range" min="1" max="365" value="90" />
-          <p class="calc__out"><span id="calcMult">2.45×</span> better than day one</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- How it works -->
-    <section class="wrap" id="how">
-      <h2 class="section-title">How the 1% train here</h2>
-      <ol class="steps">
-        <li class="step">
-          <span class="step__n">01</span>
-          <h3>Pick your passion</h3>
-          <p>Choose from writing, art, music, coding, fitness and more. Go deep on the subtopics that matter to you.</p>
-        </li>
-        <li class="step">
-          <span class="step__n">02</span>
-          <h3>Practice live</h3>
-          <p>Stream your sessions or watch others work through theirs. Learning in public keeps you honest — and consistent.</p>
-        </li>
-        <li class="step">
-          <span class="step__n">03</span>
-          <h3>Log your 1%</h3>
-          <p>Post progress with photos, videos and minutes practiced. Connect Strava for workouts. Watch the streak grow.</p>
-        </li>
-        <li class="step">
-          <span class="step__n">04</span>
-          <h3>Lift each other</h3>
-          <p>Ask questions in the forums, cheer on progress, and give back what you've learned. Teach by learning.</p>
-        </li>
-      </ol>
-    </section>
-
     <!-- Skills -->
     <section class="band" id="skills">
+      <p class="margin-note" aria-hidden="true">pick one</p>
       <div class="wrap">
-        <h2 class="section-title">What will you get 1% better at?</h2>
+        <h2 class="section-title" data-rule>What will you get 1% better at?</h2>
         <ul class="skill-chips" id="skillChips"></ul>
       </div>
     </section>
 
     <!-- Closing CTA -->
     <section class="wrap closer">
-      <h2 class="closer__title">Today is day one.</h2>
-      <p class="section-sub">One percent. Every day. Starting now.</p>
+      <p class="margin-note" aria-hidden="true">go!</p>
+      <h2 class="closer__title" data-mark="highlight" data-rule>Today is day one.</h2>
+      <p class="section-sub" data-rule>One percent. Every day. Starting now.</p>
       <button class="btn btn--primary btn--lg" data-open-login data-mode="signup">Join the 1%</button>
+      <p class="closer__sign" data-rule aria-hidden="true">— future you says thanks</p>
     </section>
   </main>
 
   <footer class="lfoot">
-    <span>© 2026 Teach by Learning</span>
+    <div class="lfoot__inner">
+      <div class="lfoot__brand">
+        <a class="lfoot__logo" href="index.html">
+          <svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true">
+            <g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="rotate(45 14 14)">
+              <path d="M11 17V1a3 3 0 0 1 6 0v16Z"/><path d="M11 12h6"/>
+              <path d="M14 1.5v6.5"/><circle cx="14" cy="8.8" r=".8"/>
+              <path d="M11 17l1 4h4l1-4"/><path d="M12 21v3q0 3 2 6 2-3 2-6v-3"/>
+              <circle cx="14" cy="24.4" r=".8"/><path d="M14 25.4V29"/>
+            </g>
+          </svg>
+          <span>Teach by Learning</span>
+        </a>
+        <p class="lfoot__tag">One percent better, every day.</p>
+      </div>
+      <nav class="lfoot__col" aria-labelledby="footExplore">
+        <h2 id="footExplore">Explore</h2>
+        <a href="growth.html">Growth</a>
+        <a href="how-we-help.html">How We Help</a>
+        <a href="companies.html">Companies</a>
+        <a href="stream-platform/communities.html">Communities</a>
+      </nav>
+      <nav class="lfoot__col" aria-labelledby="footLegal">
+        <h2 id="footLegal">Legal</h2>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Service</a>
+      </nav>
+    </div>
+    <p class="lfoot__copy">© 2026 Teach by Learning. All rights reserved.</p>
   </footer>
 
   <!-- Login / sign-up dialog -->
@@ -176,6 +160,7 @@
           <span>Password</span>
           <input name="password" type="password" autocomplete="current-password" required minlength="8" />
         </label>
+        <p class="login__legal" data-signup-only hidden>By creating an account, you agree to our <a href="terms.html" target="_blank">Terms of Service</a> and <a href="privacy.html" target="_blank">Privacy Policy</a>.</p>
         <button class="btn btn--primary btn--lg login__submit" id="credSubmit" type="submit">Log In</button>
         <p class="login__switch">
           <span id="loginSwitchText">New here?</span>
@@ -227,6 +212,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
   <script src="stream-platform/skills.js?v=4"></script>
   <script src="auth-client.js?v=1"></script>
-  <script src="landing.js?v=4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/rough-notation@0.5.1/lib/rough-notation.iife.js"></script>
+  <script src="landing.js?v=8"></script>
 </body>
 </html>

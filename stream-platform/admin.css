@@ -1,11 +1,6 @@
 /* Admin dashboard (admin.html). Builds on styles.css and habits.css. */
 
-:root {
-  --warn: #b26a00;
-  --warn-bg: #fbefd9;
-  --bad: var(--live);
-  --bad-bg: #f8e1dc;
-}
+/* Colors (--warn, --bad, …) live in palette.css. */
 
 .admin { max-width: 1240px; margin: 0 auto; padding: calc(var(--nav-h) + 28px) 24px 64px; }
 .admin__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
@@ -69,12 +64,12 @@
 .contact--phone .link-btn { padding: 0; font-size: 12px; }
 .contact__window { font-size: 12px; }
 .badges { display: flex; flex-wrap: wrap; gap: 4px; }
-.pill--new { background: var(--accent); color: #fff; }
+.pill--new { background: var(--accent); color: var(--on-accent); }
 .mini-habits { display: flex; flex-direction: column; gap: 4px; }
 .mini-habit { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .mini-habit .ico {
   width: 20px; height: 20px; padding: 3px; flex-shrink: 0;
-  border-radius: 5px; background: hsl(var(--hue), var(--habit-sat), var(--habit-light)); color: #fff;
+  border-radius: 5px; background: hsl(var(--hue), var(--habit-sat), var(--habit-light)); color: var(--on-color);
 }
 
 .compose-row td { background: var(--bg); }

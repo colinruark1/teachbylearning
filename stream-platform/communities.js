@@ -20,7 +20,7 @@ const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 const avatar = (user, hue, cls = "") =>
-  `<span class="channel__avatar ${cls}" style="background:hsl(${hue},60%,45%)" aria-hidden="true">${esc(user[0])}</span>`;
+  `<span class="channel__avatar ${cls}" style="--hue:${hue}" aria-hidden="true">${esc(user[0])}</span>`;
 
 function timeAgo(t) {
   const m = (Date.now() - t) / 60000;
@@ -557,7 +557,7 @@ function communityGridHTML() {
 function renderSidenav() {
   const item = (href, active, icon, hue, name, sub, live) => `
     <li><a class="channel ${active ? "is-active" : ""}" href="${href}" title="${name}" ${active ? 'aria-current="page"' : ""}>
-      <span class="channel__avatar skill-icon" style="background:${hue == null ? "var(--thumb-bg)" : `hsl(${hue},45%,42%)`}">${icon}</span>
+      <span class="channel__avatar skill-icon" ${hue == null ? "" : `style="--hue:${hue}"`}>${icon}</span>
       <div class="channel__info"><p class="channel__name">${name}</p><p class="channel__game">${sub}</p></div>
       ${live ? `<span class="channel__viewers"><span class="live-dot"></span>${live}</span>` : ""}
     </a></li>`;

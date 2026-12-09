@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Accountability partner prototype. Hidden like portfolio.html: nothing links here, noindex,
+       no auth-guard.js (demo data). Reached at /partners/<slug> (vercel.json) or
+       partners.html?u=<slug>. Add #results or #partnered to jump to a stage. -->
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Find an accountability partner · Teach by Learning</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/stream-platform/styles.css?v=6" />
+  <link rel="stylesheet" href="/stream-platform/habits.css?v=5" />
+  <link rel="stylesheet" href="/stream-platform/portfolio.css?v=3" />
+  <link rel="stylesheet" href="/stream-platform/partners.css?v=1" />
+  <script type="module" src="/stream-platform/partners.js?v=1"></script>
+</head>
+<body class="habits-page">
+  <header class="topnav">
+    <div class="topnav__left">
+      <a class="logo" href="/stream-platform/communities.html" aria-label="Home">
+        <svg viewBox="0 0 28 28" width="30" height="30" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="rotate(45 14 14)">
+            <path d="M11 17V1a3 3 0 0 1 6 0v16Z"/><path d="M11 12h6"/>
+            <path d="M14 1.5v6.5"/><circle cx="14" cy="8.8" r=".8"/>
+            <path d="M11 17l1 4h4l1-4"/><path d="M12 21v3q0 3 2 6 2-3 2-6v-3"/>
+            <circle cx="14" cy="24.4" r=".8"/><path d="M14 25.4V29"/>
+          </g>
+        </svg>
+      </a>
+      <span class="pf-demo" id="ptClock">Prototype · demo data</span>
+    </div>
+  </header>
+
+  <main class="pf" id="pt" aria-busy="true">
+    <p class="muted" id="ptLoading">Loading…</p>
+
+    <div id="ptBody" hidden>
+      <!-- Stage 0: the seeker, as of the search date -->
+      <section class="pf-head pt-me" aria-labelledby="ptName">
+        <div class="pf-avatar" id="ptAvatar" aria-hidden="true"></div>
+        <div class="pf-head__text">
+          <p class="eyebrow">Accountability partners</p>
+          <h1 class="pf-name" id="ptName"></h1>
+          <p class="pf-meta muted" id="ptMeta"></p>
+        </div>
+        <ul class="pt-me__stats" id="ptMeStats" aria-label="Last 4 weeks"></ul>
+      </section>
+
+      <section class="pf-section" aria-labelledby="ptHabitsTitle">
+        <h2 class="today__h2" id="ptHabitsTitle">Your commitments</h2>
+        <div class="pt-commitments" id="ptCommitments"></div>
+      </section>
+
+      <section class="pt-cta" id="ptCta" aria-labelledby="ptCtaTitle">
+        <div>
+          <h2 class="pt-cta__title" id="ptCtaTitle">Don't do it alone</h2>
+          <p class="muted">We'll look for a member who keeps the same habits at the same times and is reliable, so you can see each other's check-ins and nudge when one is missing.</p>
+        </div>
+        <button class="btn btn--primary pf-cta" type="button" id="ptFind">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          Find an accountability partner
+        </button>
+      </section>
+
+      <!-- Stage 1: searching, then results -->
+      <section class="pf-section" id="ptResults" aria-live="polite" hidden></section>
+
+      <!-- Stage 2: request sent -->
+      <section class="pf-section" id="ptRequest" aria-live="polite" hidden></section>
+
+      <!-- Stage 3: 30 days later -->
+      <section class="pf-section" id="ptPartnered" hidden></section>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+</body>
+</html>

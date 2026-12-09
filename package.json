@@ -12,8 +12,11 @@
     "strava:webhook": "node scripts/strava-webhook.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "better-auth": "1.7.26",
     "pg": "^8.13.1"
   },
-  "engines": { "node": ">=20.12" }
+  "engines": {
+    "node": ">=20.12"
+  }
 }

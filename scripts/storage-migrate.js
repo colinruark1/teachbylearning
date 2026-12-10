@@ -25,7 +25,8 @@ try {
       try {
         const file = await storage.open(r.proof_storage, r.proof);
         const bytes = file.bytes ?? Buffer.from(await (await fetch(file.redirect)).arrayBuffer());
-        const ref = await storage.put(`proof/${r.user_id}/migrated-${r.id}.jpg`, bytes, "image/jpeg");
+        if (file.temporary) throw new Error(`${r.proof_storage} is unreachable; try again when it's back.`);
+        const { ref } = await storage.put(`proof/${r.user_id}/migrated-${r.id}.jpg`, bytes, "image/jpeg", { fallback: false });
         await pool.query("update habit_checkin set proof = $2, proof_storage = $3 where id = $1", [r.id, ref, target]);
         await storage.remove(r.proof_storage, [r.proof]).catch(() => {});
         moved++;

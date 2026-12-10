@@ -4,11 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Communities · Stream Platform</title>
-  <script src="auth-guard.js?v=3"></script>
+  <script src="auth-guard.js?v=5"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="palette.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=11" />
+  <script src="palette-chooser.js?v=1"></script>
 </head>
 <body>
   <!-- Top navigation -->
@@ -66,15 +68,17 @@
       <ul class="channel-list" id="skillNav"></ul>
     </aside>
 
-    <!-- Main content: hub (no hash) or a community page (#skill=<id>&tab=progress|forum&sub=...) -->
+    <!-- Main content: hub (no hash), a community (#skill=<id>&tab=progress|forum|groups&sub=...), a group (#group=<id>), an invite (#invite=<code>) or one post (#post=<id>) -->
     <main class="main" id="learnMain"></main>
   </div>
 
-  <input type="file" id="mediaInput" accept="image/*,video/*,.heic,.heif,.mov" multiple hidden />
+  <input type="file" id="mediaInput" accept="image/*,.heic,.heif" multiple hidden />
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="skills.js?v=4"></script>
   <script src="media.js?v=1"></script>
-  <script src="communities.js?v=4"></script>
+  <script src="audience.js?v=1"></script>
+  <script src="groups.js?v=1"></script>
+  <script src="communities.js?v=9"></script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 // Today page: one card per commitment with a check-in form (proof, what you did,
-// thoughts), the log of past check-ins, streak, and the text-reminder settings.
+// thoughts, and who sees it if it's shared: audience.js), the log of past check-ins,
+// streak, and the text-reminder settings.
 // Data comes from /api/me (api/me.js). ?habit=<id> opens that habit's form, which is
 // where the reminder bot's "Log it" links land.
 
@@ -67,12 +68,38 @@ function draftFor(h) {
   return (drafts[h.id] ??= { proofType: h.proof.types[0], photo: "", link: "", text: "", details: {}, reflection: "", share: true });
 }
 
+// Handwriting OCR under a proof photo (ocr.js): progress, the transcription in italics,
+// or "No strong OCR" when the writing isn't in clearly defined lines.
+function ocrHTML(ocr) {
+  if (!ocr) return "";
+  if (ocr.status === "running") return `<p class="ocr-status">${esc(ocr.msg)}</p>`;
+  if (ocr.status === "done") return `<p class="transcript">${esc(ocr.text)}</p>`;
+  if (ocr.status === "none") return `<p class="ocr-status">${NO_STRONG_OCR}</p>`;
+  return `<p class="ocr-status">${esc(ocr.msg)}</p>`; // error
+}
+
+// Transcribes the draft's photo in the background. d.ocrJob settles when done, so submit can wait.
+function startOcr(h, d) {
+  const job = {};
+  const show = () => {
+    const el = $(`.checkin[data-habit="${h.id}"] [data-ocr]`);
+    if (el && d.ocrJob === job) el.innerHTML = ocrHTML(d.ocr);
+  };
+  d.ocr = { status: "running", msg: "Reading your handwriting…" };
+  d.ocrJob = job;
+  job.done = transcribeHandwriting(d.photo, (msg) => { if (d.ocrJob === job) { d.ocr.msg = msg; show(); } })
+    .then((r) => r.ok ? { status: "done", text: r.text } : { status: "none" })
+    .catch((e) => ({ status: "error", msg: e.message }))
+    .then((ocr) => { if (d.ocrJob === job) { d.ocr = ocr; show(); } });
+}
+
 function proofInput(h, d) {
   const hint = esc(h.proof[d.proofType]);
   if (d.proofType === "photo") {
     return d.photo
       ? `<div class="proof-photo"><img src="${d.photo}" alt="Your proof photo" />
-           <button type="button" class="btn btn--secondary" data-action="remove-photo">Remove</button></div>`
+           <button type="button" class="btn btn--secondary" data-action="remove-photo">Remove</button></div>
+         ${h.proof.ocr ? `<div data-ocr aria-live="polite">${ocrHTML(d.ocr)}</div>` : ""}`
       : `<button type="button" class="proof-drop" data-action="pick-photo">
            <svg class="ico" viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M2 6.5h4L7.5 4h5L14 6.5h4V16H2z"/><circle cx="10" cy="11" r="3"/></svg>
            <span><b>Add a photo</b><br /><span class="muted">${hint}</span></span>
@@ -106,9 +133,16 @@ function fieldHTML(f, d) {
   return `<label class="checkin__field ${f.type === "text" && !f.required ? "checkin__field--wide" : ""}" for="${id}">${label}${input}</label>`;
 }
 
+// Who a habit's check-ins are shared with: the last choice for this habit, else public.
+const audienceFor = (h) => {
+  const s = communityFor(h.id);
+  return (s && Audience.valid(Audience.recall(`habit.${h.id}`), Audience.postable(s.id))) || { visibility: "public", groups: [] };
+};
+
 function checkinForm(h) {
   const d = draftFor(h);
   const community = communityFor(h.id);
+  d.audience ??= audienceFor(h);
   return `
     <form class="checkin" data-habit="${h.id}" novalidate>
       <fieldset class="checkin__group">
@@ -130,8 +164,9 @@ function checkinForm(h) {
       ${community ? `
         <label class="checkin__share">
           <input type="checkbox" data-k="share" ${d.share ? "checked" : ""} />
-          <span>Post this to the <a href="${skillHref(community.id)}">${esc(community.name)}</a> community's progress feed</span>
-        </label>` : ""}
+          <span>Share this in the <a href="${skillHref(community.id)}">${esc(community.name)}</a> community</span>
+        </label>
+        ${Audience.html(d.audience, Audience.postable(community.id), community, { legend: "Who can see it" })}` : ""}
       <p class="ob__err" data-err role="alert"></p>
       <div class="checkin__actions">
         <button type="button" class="btn btn--secondary" data-action="close">Cancel</button>
@@ -182,8 +217,10 @@ function renderCards() {
 
 function proofHTML(c) {
   if (c.proofType === "photo") {
+    const ocr = c.transcript ? `<p class="transcript">${esc(c.transcript)}</p>`
+      : c.transcript === "" ? `<p class="ocr-status">${NO_STRONG_OCR}</p>` : "";
     return `<a class="log__photo" href="/api/me/proof/${c.id}" target="_blank" rel="noopener">
-      <img src="/api/me/proof/${c.id}" alt="Proof photo" loading="lazy" /></a>`;
+      <img src="/api/me/proof/${c.id}" alt="Proof photo" loading="lazy" /></a>${ocr}`;
   }
   if (c.proofType === "link") {
     let label = c.proof;
@@ -198,8 +235,13 @@ function proofHTML(c) {
 function shareHTML(c) {
   const s = communityFor(c.habit);
   if (c.postId) {
-    const where = s ? ` in ${esc(s.name)}` : "";
-    return s ? `<p class="log__share muted">${check} <a href="${skillHref(s.id, { sort: "new" })}">Posted${where}</a></p>` : "";
+    // Where it went: the community if public, plus any groups.
+    const groups = (c.postGroups || []).join(", ");
+    const vis = c.postVisibility || "public";
+    const label = vis === "public" ? `Posted to ${[s?.name, groups].filter(Boolean).join(", ")}`
+      : vis === "private" ? (groups ? `Posted privately to ${groups}` : "Posted privately (only you)")
+      : groups ? `Posted to ${groups} (unlisted)` : "Posted as unlisted (link only)";
+    return `<p class="log__share muted">${check} <a href="communities.html#post=${c.postId}">${esc(label)}</a></p>`;
   }
   return s ? `<button type="button" class="link-btn log__share" data-action="share" data-id="${c.id}">Post to ${esc(s.name)}</button>` : "";
 }
@@ -276,7 +318,9 @@ $("#photoInput").addEventListener("change", async (e) => {
   if (!file || !photoFor) return;
   try {
     const h = habitById(photoFor);
-    draftFor(h).photo = await downscale(file);
+    const d = draftFor(h);
+    d.photo = await downscale(file);
+    if (h.proof.ocr) startOcr(h, d);
     const form = $(`.checkin[data-habit="${photoFor}"]`);
     if (form) refreshProof(form);
   } catch (ex) {
@@ -299,15 +343,22 @@ document.addEventListener("click", async (e) => {
     case "open": openForm(a.dataset.habit); break;
     case "close": openHabit = null; renderCards(); break;
     case "pick-photo": photoFor = form.dataset.habit; $("#photoInput").click(); break;
-    case "remove-photo": draftFor(habitById(form.dataset.habit)).photo = ""; refreshProof(form); break;
+    case "remove-photo": {
+      const d = draftFor(habitById(form.dataset.habit));
+      Object.assign(d, { photo: "", ocr: null, ocrJob: null });
+      refreshProof(form);
+      break;
+    }
     case "share": {
       const c = data.checkins.find((x) => String(x.id) === a.dataset.id);
       a.disabled = true;
       try {
-        const post = await shareCheckin(habitById(c.habit), c);
-        c.postId = post.id;
+        const h = habitById(c.habit);
+        const audience = audienceFor(h);
+        const post = await shareCheckin(h, c, audience);
+        Object.assign(c, { postId: post.id, postVisibility: post.visibility, postGroups: post.groups.map((g) => g.name) });
         renderLog();
-        toast(`Posted to ${communityFor(c.habit)?.name || "the community"}.`);
+        toast(`Posted to ${Audience.where(audience, Audience.postable(post.skill), communityFor(c.habit)?.name || "the community")}.`);
       } catch (ex) {
         a.disabled = false;
         toast(ex.message);
@@ -330,7 +381,8 @@ document.addEventListener("input", (e) => {
   const form = e.target.closest(".checkin");
   if (!form) return;
   const d = draftFor(habitById(form.dataset.habit));
-  if (e.target.dataset.detail) d.details[e.target.dataset.detail] = e.target.value;
+  if (e.target.closest("[data-audience]")) d.audience = Audience.read(e.target.closest("[data-audience]"));
+  else if (e.target.dataset.detail) d.details[e.target.dataset.detail] = e.target.value;
   else if (e.target.type === "checkbox") d[e.target.dataset.k] = e.target.checked;
   else if (e.target.dataset.k) d[e.target.dataset.k] = e.target.value;
 });
@@ -374,6 +426,14 @@ document.addEventListener("submit", async (e) => {
 
   const btn = form.querySelector("[type=submit]");
   btn.disabled = true;
+  if (proof.type === "photo" && d.ocrJob) {
+    // Finish the transcription so it's saved with the check-in: text, or '' for "No strong OCR".
+    if (d.ocr?.status === "running") err.textContent = "Finishing the transcription of your handwriting…";
+    await d.ocrJob.done;
+    err.textContent = "";
+    if (d.ocr?.status === "done") proof.transcript = d.ocr.text;
+    else if (d.ocr?.status === "none") proof.transcript = "";
+  }
   try {
     const saved = await meApi("checkins", {
       method: "POST",
@@ -382,17 +442,24 @@ document.addEventListener("submit", async (e) => {
     data.checkins.unshift(saved);
     if (!data.activeDays.includes(saved.day)) data.activeDays.unshift(saved.day);
     const community = d.share ? communityFor(h.id) : null;
+    const audience = d.audience || audienceFor(h);
     let shared = false, shareError = "";
     if (community) {
-      try { saved.postId = (await shareCheckin(h, saved)).id; shared = true; } catch (ex) { shareError = ex.message; }
+      try {
+        const post = await shareCheckin(h, saved, audience);
+        Object.assign(saved, { postId: post.id, postVisibility: post.visibility, postGroups: post.groups.map((g) => g.name) });
+        shared = true;
+        Audience.remember(`habit.${h.id}`, audience);
+      } catch (ex) { shareError = ex.message; }
     }
+    const where = community && Audience.where(audience, Audience.postable(community.id), community.name);
     delete drafts[h.id];
     openHabit = null;
     renderHead();
     renderCards();
     renderLog();
-    toast(shared ? `${h.name} logged and posted to ${community.name}.`
-      : community ? `${h.name} logged, but it couldn't be posted to ${community.name}. ${shareError} You can post it from your log.`
+    toast(shared ? `${h.name} logged and posted to ${where}.`
+      : community ? `${h.name} logged, but it couldn't be posted to ${where}. ${shareError} You can post it from your log.`
       : `${h.name} logged. That's your 1% for today.`);
   } catch (ex) {
     err.textContent = ex.message;
@@ -404,7 +471,8 @@ document.addEventListener("submit", async (e) => {
 
 (async function init() {
   try {
-    data = await meApi("state");
+    // Your groups too, for the "Who can see it" picker (a failure just means no groups to pick).
+    [data] = await Promise.all([meApi("state"), Audience.load().catch(() => [])]);
   } catch (e) {
     $("#habitCards").innerHTML = `<p class="empty">${esc(e.message)}</p>`;
     return;

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Growth — Teach by Learning</title>
+  <meta name="description" content="Why getting 1% better every day compounds to 37.8 times in a year, and a calculator to see your own." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="stream-platform/palette.css?v=2" />
+  <link rel="stylesheet" href="stream-platform/styles.css?v=9" />
+  <link rel="stylesheet" href="landing.css?v=7" />
+  <script src="stream-platform/palette-chooser.js?v=1"></script>
+</head>
+<body class="landing">
+  <header class="lnav">
+    <a class="lnav__brand" href="index.html" aria-label="Teach by Learning home">
+      <svg viewBox="0 0 28 28" width="30" height="30" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="rotate(45 14 14)">
+          <path d="M11 17V1a3 3 0 0 1 6 0v16Z"/><path d="M11 12h6"/>
+          <path d="M14 1.5v6.5"/><circle cx="14" cy="8.8" r=".8"/>
+          <path d="M11 17l1 4h4l1-4"/><path d="M12 21v3q0 3 2 6 2-3 2-6v-3"/>
+          <circle cx="14" cy="24.4" r=".8"/><path d="M14 25.4V29"/>
+        </g>
+      </svg>
+      <span>Teach by Learning</span>
+    </a>
+    <nav class="lnav__links" aria-label="Pages">
+      <a href="growth.html" aria-current="page">Growth</a>
+      <a href="how-we-help.html">How We Help</a>
+      <a href="companies.html">Companies</a>
+    </nav>
+    <div class="lnav__actions">
+      <a class="btn btn--secondary" href="index.html#login">Log In</a>
+      <a class="btn btn--primary" href="index.html#signup">Sign Up</a>
+    </div>
+  </header>
+
+  <main class="sheet">
+    <p class="sheet__date">Date:<span id="sheetDate"></span></p>
+
+    <!-- The math -->
+    <section class="band" id="math">
+      <p class="margin-note" aria-hidden="true">p. 2<br>the math!</p>
+      <div class="wrap">
+        <h1 class="section-title" data-rule>Small gains. <span data-mark="highlight">Ridiculous results.</span></h1>
+        <p class="section-sub" data-rule>You don't need a breakthrough. You need tomorrow to be slightly better than today.</p>
+        <div class="math">
+          <div class="math__card math__card--up tape">
+            <span class="math__eq">1.01<sup>365</sup></span>
+            <span class="math__res" data-mark="circle">= 37.8</span>
+            <p data-card-rule>Get 1% better every day and you end the year nearly <b>38 times</b> better than you started.</p>
+          </div>
+          <div class="math__card tape">
+            <span class="math__eq">1.00<sup>365</sup></span>
+            <span class="math__res">= 1.00</span>
+            <p data-card-rule>Stand still and a year later you're exactly where you began.</p>
+          </div>
+          <div class="math__card math__card--down tape">
+            <span class="math__eq" data-mark="crossed-off">0.99<sup>365</sup></span>
+            <span class="math__res">= 0.03</span>
+            <p data-card-rule>Slip 1% a day and almost all of it is gone. Skills fade without practice.</p>
+          </div>
+        </div>
+
+        <div class="calc">
+          <label class="calc__label" data-rule for="calcDays">See your compounding after <output id="calcDaysOut">90</output> days of 1% gains</label>
+          <input id="calcDays" type="range" min="1" max="365" value="90" />
+          <p class="calc__out" data-rule><span id="calcMult" data-mark="underline">2.45×</span> better than day one</p>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- Closing CTA -->
+    <section class="wrap closer">
+      <p class="margin-note" aria-hidden="true">go!</p>
+      <h2 class="closer__title" data-mark="highlight" data-rule>Start compounding today.</h2>
+      <p class="section-sub" data-rule>Day one is the hardest. Every day after it counts more.</p>
+      <a class="btn btn--primary btn--lg" href="index.html#signup">Start your streak</a>
+      <p class="closer__sign" data-rule aria-hidden="true">— 1.01, 1.02, 1.03…</p>
+    </section>
+  </main>
+
+  <footer class="lfoot">
+    <div class="lfoot__inner">
+      <div class="lfoot__brand">
+        <a class="lfoot__logo" href="index.html">
+          <svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true">
+            <g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="rotate(45 14 14)">
+              <path d="M11 17V1a3 3 0 0 1 6 0v16Z"/><path d="M11 12h6"/>
+              <path d="M14 1.5v6.5"/><circle cx="14" cy="8.8" r=".8"/>
+              <path d="M11 17l1 4h4l1-4"/><path d="M12 21v3q0 3 2 6 2-3 2-6v-3"/>
+              <circle cx="14" cy="24.4" r=".8"/><path d="M14 25.4V29"/>
+            </g>
+          </svg>
+          <span>Teach by Learning</span>
+        </a>
+        <p class="lfoot__tag">One percent better, every day.</p>
+      </div>
+      <nav class="lfoot__col" aria-labelledby="footExplore">
+        <h2 id="footExplore">Explore</h2>
+        <a href="growth.html">Growth</a>
+        <a href="how-we-help.html">How We Help</a>
+        <a href="companies.html">Companies</a>
+        <a href="stream-platform/communities.html">Communities</a>
+      </nav>
+      <nav class="lfoot__col" aria-labelledby="footLegal">
+        <h2 id="footLegal">Legal</h2>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Service</a>
+      </nav>
+    </div>
+    <p class="lfoot__copy">© 2026 Teach by Learning. All rights reserved.</p>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/rough-notation@0.5.1/lib/rough-notation.iife.js"></script>
+  <script src="landing.js?v=9"></script>
+</body>
+</html>

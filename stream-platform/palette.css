@@ -1,0 +1,208 @@
+/* ==========================================================================
+   palette.css: every color on the site, in one place.
+
+   Loaded first on every page (landing page and app). The other stylesheets
+   and scripts use only these variables, never a literal color, so changing a
+   value here changes it everywhere.
+
+   :root is the live palette (Graphite). The blocks below it are alternative presets.
+   On a local copy (localhost) the palette chooser (palette-chooser.js) lets
+   you preview them; production always uses :root. To adopt a preset, copy its
+   values into :root (the chooser's "Copy as :root" button does that for you).
+
+   Each preset sets every token in :root except the fixed brand colors
+   (Strava, WhatsApp), --qr-bg (must stay white to scan) and the notebook tokens,
+   which presets override only where the :root ones wouldn't suit (dark presets).
+   ========================================================================== */
+
+:root {
+  --palette-name: "Graphite";
+
+  /* Brand */
+  --accent: #262626;
+  --accent-hover: #000000;
+  --on-accent: #ffffff;          /* text and icons on --accent */
+  --link: #262626;
+  --live: #c62828;
+
+  /* Surfaces, from page background to pressed state */
+  --bg: #fafafa;
+  --bg-alt: #f2f2f2;
+  --bg-elevated: #e9e9e9;
+  --bg-hover: #e3e3e3;
+  --bg-active: #d5d5d5;
+  --surface: #ffffff;            /* cards, focused inputs, selected tiles */
+
+  /* Lines */
+  --border: #dddddd;
+  --input-border: #cccccc;
+  --input-border-hover: #9a9a9a;
+
+  /* Text */
+  --text: #1a1a1a;
+  --text-muted: #5f5f5f;
+
+  /* Status */
+  --ok: #2e7d32;
+  --ok-bg: #e7f1e3;
+  --warn: #9a5b00;
+  --warn-bg: #f8efdc;
+  --bad: var(--live);
+  --bad-bg: #f8e2e0;
+
+  /* Shadows and overlays. --shadow-rgb is an "R G B" triplet: rgb(var(--shadow-rgb) / .2) */
+  --shadow-rgb: 0 0 0;
+  --dialog-backdrop: rgb(var(--shadow-rgb) / .45);
+
+  /* Media: thumbnails, photos, video and anything drawn on top of them */
+  --thumb-bg: #3d3d3d;
+  --on-color: #ffffff;           /* text on colored fills: avatars, habit icons, badges */
+  --on-media: rgb(255 255 255 / .9);
+  --media-scrim: rgb(0 0 0 / .6);
+  --media-shadow: rgb(0 0 0 / .5);
+  --media-bg: #000000;
+  --lightbox-backdrop: rgb(0 0 0 / .82);
+
+  /* Per-item colors are built from each item's hue (skills.js, habits.js):
+     hsl(var(--hue), <saturation>, <lightness>). These set the saturation and lightness. */
+  --habit-sat: 25%;    --habit-light: 38%;     /* habit icons and stripes */
+  --skill-sat: 20%;    --skill-light: 38%;     /* community icons in the side nav */
+  --avatar-sat: 22%;   --avatar-light: 40%;    /* member initials */
+  --chip-sat: 12%;     --chip-light: 90%;      /* landing-page skill chip background */
+  --chip-ink-sat: 20%; --chip-ink-light: 25%;  /* …and its icon */
+
+  /* Notebook (landing page): a ruled, spiral-bound sheet written on in pen */
+  --paper: #ffffff;
+  --desk: #e4e4e2;               /* behind the sheet */
+  --rule-line: rgb(84 132 196 / .28);
+  --margin-line: rgb(214 72 72 / .5);
+  --wire: #8a8a8a;               /* spiral binding */
+  --wire-shade: #555555;
+  --wire-hole: #d0d0ce;
+  --tape: rgb(240 226 160 / .75);
+  --pen: #1f3f94;                /* ballpoint ink: notes, underlines, circles */
+  --pen-red: #c0392b;            /* corrections, crossed-out text */
+  --highlighter: rgb(255 226 74 / .55);
+
+  /* Fixed: third-party brand colors and the QR code background */
+  --strava: #fc4c02;
+  --strava-hover: #e04300;
+  --wa: #1f8f4e;                 /* WhatsApp green, darkened for contrast with white text */
+  --wa-hover: #187540;
+  --qr-bg: #ffffff;
+}
+
+/* ---------- Presets (previewed with the palette chooser on localhost) ---------- */
+
+[data-palette="sepia"] {
+  --palette-name: "Sepia Ink";
+  --accent: #a0522d; --accent-hover: #87421f; --on-accent: #ffffff; --link: #a0522d; --live: #c62828;
+  --bg: #faf6ee; --bg-alt: #f3ecdf; --bg-elevated: #ece3d3; --bg-hover: #e8dcc8; --bg-active: #dccdb4; --surface: #ffffff;
+  --border: #ddd0bb; --input-border: #d2c2a8; --input-border-hover: #b39d7e;
+  --text: #4a2c1d; --text-muted: #7a5c48;
+  --ok: #2e7d32; --ok-bg: #e7f1e3; --warn: #b26a00; --warn-bg: #fbefd9; --bad-bg: #f8e1dc;
+  --shadow-rgb: 0 0 0; --thumb-bg: #6f4e37; --on-color: #ffffff;
+  --habit-sat: 55%; --habit-light: 42%; --skill-sat: 45%; --skill-light: 42%; --avatar-sat: 60%; --avatar-light: 45%;
+  --chip-sat: 35%; --chip-light: 88%; --chip-ink-sat: 45%; --chip-ink-light: 30%;
+  --paper: #fffdf8; --desk: #e8dcc8; --wire: #8a7a68; --wire-shade: #5a4c3e; --wire-hole: #cdbfa8; --pen: #1f3f94;
+}
+
+[data-palette="slate"] {
+  --palette-name: "Slate";
+  --accent: #2f5d8a; --accent-hover: #244a6f; --on-accent: #ffffff; --link: #2f5d8a; --live: #c62828;
+  --bg: #f7f8fa; --bg-alt: #eef1f5; --bg-elevated: #e5e9ef; --bg-hover: #dfe4eb; --bg-active: #d2d9e2; --surface: #ffffff;
+  --border: #d9dee6; --input-border: #c8d0db; --input-border-hover: #98a4b5;
+  --text: #1f2937; --text-muted: #5b6676;
+  --ok: #2e7d32; --ok-bg: #e5f2e6; --warn: #a35f00; --warn-bg: #fbf0dc; --bad-bg: #f9e2e0;
+  --shadow-rgb: 31 41 55; --thumb-bg: #44546a; --on-color: #ffffff;
+  --habit-sat: 45%; --habit-light: 42%; --skill-sat: 38%; --skill-light: 44%; --avatar-sat: 45%; --avatar-light: 46%;
+  --chip-sat: 30%; --chip-light: 91%; --chip-ink-sat: 40%; --chip-ink-light: 32%;
+}
+
+[data-palette="forest"] {
+  --palette-name: "Forest";
+  --accent: #2f6b4f; --accent-hover: #245840; --on-accent: #ffffff; --link: #2f6b4f; --live: #c0392b;
+  --bg: #f6f7f2; --bg-alt: #eef0e7; --bg-elevated: #e4e8db; --bg-hover: #dde2d2; --bg-active: #cfd6c1; --surface: #ffffff;
+  --border: #d6dccb; --input-border: #c3cbb4; --input-border-hover: #94a083;
+  --text: #1f2d25; --text-muted: #56655b;
+  --ok: #2e7d32; --ok-bg: #e3efdf; --warn: #a35f00; --warn-bg: #f8eed8; --bad-bg: #f6e0dc;
+  --shadow-rgb: 31 45 37; --thumb-bg: #3e5446; --on-color: #ffffff;
+  --habit-sat: 42%; --habit-light: 40%; --skill-sat: 36%; --skill-light: 40%; --avatar-sat: 42%; --avatar-light: 43%;
+  --chip-sat: 28%; --chip-light: 89%; --chip-ink-sat: 40%; --chip-ink-light: 28%;
+}
+
+[data-palette="navy"] {
+  --palette-name: "Navy & Ivory";
+  --accent: #23395d; --accent-hover: #1a2b47; --on-accent: #ffffff; --link: #2c4a7a; --live: #b3261e;
+  --bg: #fbf9f4; --bg-alt: #f4f0e6; --bg-elevated: #ebe5d7; --bg-hover: #e6dfcf; --bg-active: #d9d0bc; --surface: #ffffff;
+  --border: #e0d8c6; --input-border: #cfc5ae; --input-border-hover: #a3977c;
+  --text: #1b2333; --text-muted: #5c6475;
+  --ok: #2e7d32; --ok-bg: #e7f1e3; --warn: #9a5b00; --warn-bg: #f9eed6; --bad-bg: #f7e1dc;
+  --shadow-rgb: 27 35 51; --thumb-bg: #2d3c57; --on-color: #ffffff;
+  --habit-sat: 45%; --habit-light: 40%; --skill-sat: 40%; --skill-light: 40%; --avatar-sat: 45%; --avatar-light: 42%;
+  --chip-sat: 30%; --chip-light: 90%; --chip-ink-sat: 42%; --chip-ink-light: 28%;
+}
+
+[data-palette="plum"] {
+  --palette-name: "Plum";
+  --accent: #6b3f69; --accent-hover: #563254; --on-accent: #ffffff; --link: #6b3f69; --live: #c62828;
+  --bg: #faf7f8; --bg-alt: #f3edf0; --bg-elevated: #eae1e6; --bg-hover: #e5dae0; --bg-active: #d8c9d1; --surface: #ffffff;
+  --border: #e0d4da; --input-border: #d0c0c8; --input-border-hover: #a58e9a;
+  --text: #2e1f2b; --text-muted: #6c5a66;
+  --ok: #2e7d32; --ok-bg: #e7f1e3; --warn: #a35f00; --warn-bg: #fbefd9; --bad-bg: #f8e1df;
+  --shadow-rgb: 46 31 43; --thumb-bg: #4f3a4c; --on-color: #ffffff;
+  --habit-sat: 45%; --habit-light: 42%; --skill-sat: 38%; --skill-light: 42%; --avatar-sat: 45%; --avatar-light: 45%;
+  --chip-sat: 30%; --chip-light: 90%; --chip-ink-sat: 40%; --chip-ink-light: 30%;
+}
+
+[data-palette="teal"] {
+  --palette-name: "Harbor Teal";
+  --accent: #0f6466; --accent-hover: #0b5052; --on-accent: #ffffff; --link: #0f6466; --live: #c62828;
+  --bg: #f5f8f8; --bg-alt: #ebf1f1; --bg-elevated: #e0e9e9; --bg-hover: #d9e4e4; --bg-active: #c8d7d7; --surface: #ffffff;
+  --border: #d3dfdf; --input-border: #bfcfcf; --input-border-hover: #8aa0a0;
+  --text: #183133; --text-muted: #506668;
+  --ok: #2e7d32; --ok-bg: #e3f0e4; --warn: #9a5b00; --warn-bg: #f8eed8; --bad-bg: #f6e1df;
+  --shadow-rgb: 24 49 51; --thumb-bg: #31585a; --on-color: #ffffff;
+  --habit-sat: 45%; --habit-light: 40%; --skill-sat: 40%; --skill-light: 40%; --avatar-sat: 45%; --avatar-light: 43%;
+  --chip-sat: 32%; --chip-light: 89%; --chip-ink-sat: 42%; --chip-ink-light: 28%;
+}
+
+[data-palette="graphite"] {
+  --palette-name: "Graphite";
+  --accent: #262626; --accent-hover: #000000; --on-accent: #ffffff; --link: #262626; --live: #c62828;
+  --bg: #fafafa; --bg-alt: #f2f2f2; --bg-elevated: #e9e9e9; --bg-hover: #e3e3e3; --bg-active: #d5d5d5; --surface: #ffffff;
+  --border: #dddddd; --input-border: #cccccc; --input-border-hover: #9a9a9a;
+  --text: #1a1a1a; --text-muted: #5f5f5f;
+  --ok: #2e7d32; --ok-bg: #e7f1e3; --warn: #9a5b00; --warn-bg: #f8efdc; --bad-bg: #f8e2e0;
+  --shadow-rgb: 0 0 0; --thumb-bg: #3d3d3d; --on-color: #ffffff;
+  --habit-sat: 25%; --habit-light: 38%; --skill-sat: 20%; --skill-light: 38%; --avatar-sat: 22%; --avatar-light: 40%;
+  --chip-sat: 12%; --chip-light: 90%; --chip-ink-sat: 20%; --chip-ink-light: 25%;
+}
+
+[data-palette="espresso"] {
+  --palette-name: "Espresso (dark)";
+  --accent: #d9935f; --accent-hover: #e6a674; --on-accent: #1d1611; --link: #e3a273; --live: #ef5350;
+  --bg: #1d1611; --bg-alt: #251c16; --bg-elevated: #2e241c; --bg-hover: #362a21; --bg-active: #45362a; --surface: #2a2019;
+  --border: #3a2e24; --input-border: #4a3b2e; --input-border-hover: #6e5a47;
+  --text: #f1e6d8; --text-muted: #b9a593;
+  --ok: #81c784; --ok-bg: #1f2e1f; --warn: #ffb74d; --warn-bg: #3a2c14; --bad-bg: #3d1f1c;
+  --shadow-rgb: 0 0 0; --thumb-bg: #4a3828; --on-color: #ffffff;
+  --habit-sat: 45%; --habit-light: 40%; --skill-sat: 40%; --skill-light: 38%; --avatar-sat: 45%; --avatar-light: 40%;
+  --chip-sat: 25%; --chip-light: 22%; --chip-ink-sat: 55%; --chip-ink-light: 78%;
+  --paper: #241b15; --desk: #140f0b; --rule-line: rgb(150 180 230 / .14); --margin-line: rgb(230 110 110 / .4);
+  --wire: #8c7a6a; --wire-shade: #4d4036; --wire-hole: #0e0a07; --tape: rgb(200 180 110 / .35); --pen: #9fbaf5; --pen-red: #f08a7e; --highlighter: rgb(230 190 60 / .3);
+}
+
+[data-palette="midnight"] {
+  --palette-name: "Midnight (dark)";
+  --accent: #6d9eeb; --accent-hover: #86b0f0; --on-accent: #0f1420; --link: #8db4f2; --live: #ef5350;
+  --bg: #13161c; --bg-alt: #1a1e26; --bg-elevated: #222733; --bg-hover: #29303d; --bg-active: #343c4c; --surface: #1e232d;
+  --border: #2c3341; --input-border: #3a4252; --input-border-hover: #5a6478;
+  --text: #e6e9ef; --text-muted: #9aa3b4;
+  --ok: #81c784; --ok-bg: #1b2a20; --warn: #ffb74d; --warn-bg: #342914; --bad-bg: #3a1e20;
+  --shadow-rgb: 0 0 0; --thumb-bg: #2c3445; --on-color: #ffffff;
+  --habit-sat: 45%; --habit-light: 42%; --skill-sat: 40%; --skill-light: 40%; --avatar-sat: 45%; --avatar-light: 42%;
+  --chip-sat: 25%; --chip-light: 22%; --chip-ink-sat: 60%; --chip-ink-light: 78%;
+  --paper: #1a1e26; --desk: #0c0e12; --rule-line: rgb(140 170 230 / .14); --margin-line: rgb(230 110 110 / .4);
+  --wire: #7c8598; --wire-shade: #434a57; --wire-hole: #07080b; --tape: rgb(200 190 120 / .3); --pen: #9cbcff; --pen-red: #f28b82; --highlighter: rgb(230 200 60 / .28);
+}

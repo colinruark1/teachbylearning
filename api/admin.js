@@ -44,10 +44,12 @@ const when = (t) => {
 
 async function schemaCheck() {
   const tables = ["habit_commitment", "habit_checkin", "phone_link", "webhook_event", "app_heartbeat", "strava_link",
-    "community_post", "community_like", "community_comment"];
+    "community_post", "community_like", "community_comment", "community_post_media",
+    "community_group", "group_member", "group_invite", "group_post", "community_member"];
   const { rows } = await pool.query(
     `select t, to_regclass(t) is not null as present from unnest($1::text[]) as t`, [tables]);
-  const cols = [["user", "onboardedAt"], ["habit_checkin", "proof_storage"], ["habit_commitment", "community"], ["phone_link", "last_inbound_at"]];
+  const cols = [["user", "onboardedAt"], ["habit_checkin", "proof_storage"], ["habit_checkin", "proof_transcript"], ["habit_commitment", "community"], ["phone_link", "last_inbound_at"],
+    ["community_post", "visibility"], ["community_post", "title"], ["community_post", "strava"]];
   const { rows: found } = await pool.query(
     `select table_name || '.' || column_name as c from information_schema.columns
      where (table_name, column_name) in (select * from unnest($1::text[], $2::text[]))`,
@@ -143,8 +145,10 @@ async function stravaCheck(hb, schemaOk) {
 const KNOWN_GAPS = [
   { id: "streams", name: "Community live streams", status: "missing",
     detail: "Live streams are mock data (LIVE_STREAMS in communities.js) and there is no stream player yet. The unlinked Browse page (browse.html) uses STREAMS, CATEGORIES in app.js." },
-  { id: "learn", name: "Community posts & requests", status: "warn",
-    detail: "Check-ins shared from Today are real shared posts (community_post, api/communities.js) with likes and comments. Posts written on the Communities page, discussions, joins and community requests still live in each visitor's browser (localStorage), so nobody else sees them." },
+  { id: "learn", name: "Community joins & requests", status: "warn",
+    detail: "Posts, discussions, groups, likes and comments are on the server (api/communities.js, lib/groups.js). Joining a community and community requests still live in each visitor's browser (localStorage), and posts saved by older versions stay in the browser that wrote them." },
+  { id: "videos", name: "Video uploads", status: "missing",
+    detail: "Posts take photos only: there's no video storage yet, so the Communities composer turns videos away." },
 ];
 
 // Active provider's own checks, plus photos still held by an older provider.

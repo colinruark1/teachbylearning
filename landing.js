@@ -1,10 +1,11 @@
-// Landing page: compounding curve, 1% calculator, skill chips, and the
-// Better Auth login dialog (email + password, then TOTP two-factor).
+// Landing pages (index.html, growth.html, how-we-help.html, companies.html): compounding
+// curve, 1% calculator, skill chips, the notebook sheet, and the Better Auth login dialog
+// (email + password, then TOTP two-factor). Each part runs only on the pages that have it.
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
 /* ---------- Hero stats ---------- */
-$("#heroStats").innerHTML = [
+if ($("#heroStats")) $("#heroStats").innerHTML = [
   [SKILLS.length, "skills"],
   ["37.8×", "in a year"],
 ].map(([v, l]) => `<li><b>${v}</b><span>${l}</span></li>`).join("");
@@ -13,6 +14,7 @@ $("#heroStats").innerHTML = [
 // Plot 1.01^d (up) and 0.99^d (down) for d in 0..365 on a linear scale, so the
 // hockey-stick shape of compounding is visible.
 (function drawCurve() {
+  if (!$("#curveUp")) return;
   const X0 = 30, X1 = 390, Y_ZERO = 226, Y_TOP = 20;
   const MAX = Math.pow(1.01, 365);                        // 37.8
   const y = (v) => Y_ZERO - (v / MAX) * (Y_ZERO - Y_TOP);
@@ -30,16 +32,18 @@ $("#heroStats").innerHTML = [
 
 /* ---------- 1% calculator ---------- */
 const days = $("#calcDays");
-const updateCalc = () => {
-  const d = Number(days.value);
-  $("#calcDaysOut").textContent = d;
-  $("#calcMult").textContent = `${Math.pow(1.01, d).toFixed(2)}×`;
-};
-days.addEventListener("input", updateCalc);
-updateCalc();
+if (days) {
+  const updateCalc = () => {
+    const d = Number(days.value);
+    $("#calcDaysOut").textContent = d;
+    $("#calcMult").textContent = `${Math.pow(1.01, d).toFixed(2)}×`;
+  };
+  days.addEventListener("input", updateCalc);
+  updateCalc();
+}
 
 /* ---------- Skill chips ---------- */
-$("#skillChips").innerHTML = SKILLS.map((s) => `
+if ($("#skillChips")) $("#skillChips").innerHTML = SKILLS.map((s) => `
   <li>
     <a class="skill-chip" href="stream-platform/${skillHref(s.id)}" style="--hue:${s.hue}">
       <span class="skill-chip__ico">${s.icon}</span>
@@ -48,6 +52,92 @@ $("#skillChips").innerHTML = SKILLS.map((s) => `
     </a>
   </li>`).join("");
 
+/* ---------- Notebook: today's date and pen marks ---------- */
+$("#sheetDate").textContent = new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+// Text on the ruled lines. The sheet's lines are drawn every --rule px, starting --rule-top
+// px down (landing.css), and every text block's line-height is a multiple of --rule. This
+// pushes each [data-rule] block down by 0–31px so its first baseline sits on a line, and the
+// lines after it follow. Index cards have their own ruling ([data-card-rule]: 26px lines,
+// the first at 71px). Positions come from offsetTop, so the cards' tilt doesn't skew them.
+const sheet = $(".sheet");
+function onTheLines() {
+  const css = getComputedStyle(sheet);
+  const rule = parseFloat(css.getPropertyValue("--rule")) || 32;
+  const top = parseFloat(css.getPropertyValue("--rule-top")) || 96;
+  const targets = [
+    ...[...document.querySelectorAll("[data-rule]")].map((el) => ({ el, box: sheet, rule, first: top + rule - 1 })),
+    ...[...document.querySelectorAll("[data-card-rule]")].map((el) => ({ el, box: el.closest(".math__card"), rule: 26, first: 71 })),
+  ];
+  for (const t of targets) t.el.style.marginTop = ""; // start from the stylesheet's spacing
+  // In page order, so each nudge is measured after the ones above it.
+  for (const { el, box, rule: r, first } of targets) {
+    if (!el.offsetParent) continue; // hidden
+    let mark = el.querySelector(":scope > .baseline-probe");
+    if (!mark) {
+      mark = document.createElement("span");
+      mark.className = "baseline-probe";
+      mark.setAttribute("aria-hidden", "true");
+      mark.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+      el.prepend(mark);
+      // The source's indentation after the probe would otherwise show as a leading space.
+      const next = mark.nextSibling;
+      if (next?.nodeType === Node.TEXT_NODE) next.data = next.data.trimStart();
+    }
+    let y = 0;
+    for (let n = mark; n && n !== box; n = n.offsetParent) y += n.offsetTop;
+    const nudge = (((first - y) % r) + r) % r;
+    if (nudge > 0.5) el.style.marginTop = `${parseFloat(getComputedStyle(el).marginTop) + nudge}px`;
+  }
+}
+onTheLines();
+
+// Elements with data-mark="underline|circle|highlight|crossed-off|box" get a hand-drawn pen
+// mark (Rough Notation, loaded from jsDelivr) the first time they scroll into view. Colors
+// come from palette.css (--pen, --pen-red, --highlighter) and follow palette changes.
+(function penMarks() {
+  if (!window.RoughNotation) return; // CDN blocked: the page simply has no pen marks
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const colorFor = (type) => token(type === "highlight" ? "--highlighter" : type === "crossed-off" ? "--pen-red" : "--pen");
+  const OPTS = {
+    underline:     { strokeWidth: 2.5, padding: 1, iterations: 2 },
+    circle:        { strokeWidth: 2, padding: [4, 8], iterations: 1 },
+    highlight:     { iterations: 1, multiline: true },
+    "crossed-off": { strokeWidth: 2.5, padding: 4, iterations: 1 },
+    box:           { strokeWidth: 2, padding: 6, iterations: 2 },
+  };
+  const marks = [];
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      io.unobserve(e.target);
+      const type = e.target.dataset.mark;
+      const a = RoughNotation.annotate(e.target, {
+        type, color: colorFor(type), animate: !calm, animationDuration: 900, ...(OPTS[type] || {}),
+      });
+      marks.push({ a, type });
+      setTimeout(() => a.show(), calm ? 0 : 250);
+    }
+  }, { rootMargin: "0px 0px -15% 0px" });
+  document.querySelectorAll("[data-mark]").forEach((el) => io.observe(el));
+
+  // The marks are SVG strokes, so redraw them in the new colors when the palette changes.
+  new MutationObserver(() => marks.forEach(({ a, type }) => { a.color = colorFor(type); }))
+    .observe(document.documentElement, { attributes: true, attributeFilter: ["data-palette"] });
+  // Re-fit the text to the lines when fonts arrive or the width changes, then redraw the
+  // marks so they follow the text.
+  const redraw = () => marks.forEach(({ a }) => { if (a.isShowing()) { a.hide(); a.show(); } });
+  window.relayoutSheet = () => { onTheLines(); redraw(); };
+})();
+
+const relayout = () => (window.relayoutSheet || onTheLines)();
+document.fonts?.ready.then(relayout);
+let resizeTimer;
+addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(relayout, 120); });
+
+// Only the home page has the dialog; the other pages link to index.html#login / #signup.
+if ($("#loginDialog")) {
 /* ---------- Login dialog (Better Auth + 2FA) ---------- */
 let signedIn = false;
 // The app requires login, so a skill chip opens sign-up first for signed-out visitors.
@@ -212,3 +302,4 @@ Auth.getSession().then((s) => {
     try { await Auth.signOut(); } finally { location.reload(); }
   });
 }).catch(() => { /* auth server unavailable (e.g. opened as a file) — stay signed out */ });
+}

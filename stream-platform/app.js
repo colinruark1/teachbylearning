@@ -33,7 +33,7 @@ const fmtViewers = (n) =>
   n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "")}K` : String(n);
 
 const avatar = (s) =>
-  `<span class="channel__avatar" style="background:hsl(${s.hue},60%,45%)">${s.user[0]}</span>`;
+  `<span class="channel__avatar" style="--hue:${s.hue}">${s.user[0]}</span>`;
 
 // ---------- Side nav ----------
 function renderSidenav(count) {

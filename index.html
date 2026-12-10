@@ -136,8 +136,7 @@
   </footer>
 
   <!-- Login / sign-up dialog -->
-  <!-- Steps: credentials → (sign-up) enroll authenticator → done
-                            → (log-in)  enter 2FA code      → done -->
+  <!-- Steps: credentials → done, or for accounts with 2FA on (Settings): credentials → code → done -->
   <dialog class="login" id="loginDialog" aria-labelledby="loginTitle">
     <div class="login__form">
       <button type="button" class="icon-btn login__close" id="loginClose" aria-label="Close">
@@ -168,28 +167,7 @@
         </p>
       </form>
 
-      <!-- Step 2a: set up an authenticator app (new accounts, or accounts that never finished) -->
-      <form class="login__step" id="enrollForm" data-step="enroll" hidden novalidate>
-        <ol class="enroll">
-          <li>Scan this QR code with an authenticator app (Google Authenticator, 1Password, Authy…).</li>
-        </ol>
-        <div class="enroll__qr" id="enrollQr" aria-label="QR code for your authenticator app"></div>
-        <details class="enroll__manual">
-          <summary>Can't scan? Enter this key instead</summary>
-          <code id="enrollSecret"></code>
-        </details>
-        <details class="enroll__backup">
-          <summary>Backup codes — save these somewhere safe</summary>
-          <ul id="enrollBackup"></ul>
-        </details>
-        <label class="lfield">
-          <span>6-digit code from your app</span>
-          <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
-        </label>
-        <button class="btn btn--primary btn--lg login__submit" type="submit">Turn on 2FA &amp; continue</button>
-      </form>
-
-      <!-- Step 2b: verify at sign-in -->
+      <!-- Step 2: two-factor code, for accounts that turned it on -->
       <form class="login__step" id="verifyForm" data-step="verify" hidden novalidate>
         <label class="lfield">
           <span id="verifyLabel">6-digit code from your authenticator app</span>
@@ -209,10 +187,9 @@
     </div>
   </dialog>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
   <script src="stream-platform/skills.js?v=4"></script>
-  <script src="auth-client.js?v=1"></script>
+  <script src="auth-client.js?v=2"></script>
   <script src="https://cdn.jsdelivr.net/npm/rough-notation@0.5.1/lib/rough-notation.iife.js"></script>
-  <script src="landing.js?v=9"></script>
+  <script src="landing.js?v=10"></script>
 </body>
 </html>

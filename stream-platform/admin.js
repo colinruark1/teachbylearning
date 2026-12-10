@@ -146,7 +146,7 @@ function userRow(u) {
       <td data-label="Contact"><div class="contact-cell">${contactCell(u)}</div></td>
       <td data-label="Signed up"><span title="${esc(new Date(u.createdAt).toLocaleString())}">${fmtDate(u.createdAt)}</span>
         <br /><span class="muted">${relTime(u.createdAt)}</span></td>
-      <td data-label="Setup"><div class="badges">${badge(u.twoFactorEnabled, "2FA on", "2FA unfinished")}${
+      <td data-label="Setup"><div class="badges">${badge(u.twoFactorEnabled, "2FA on", "2FA off")}${
         badge(u.onboardedAt, "Onboarded", "Not onboarded")}</div></td>
       <td data-label="Practicing"><div class="mini-habits">${habits}</div></td>
       <td data-label="Activity">${u.checkins} check-in${u.checkins === 1 ? "" : "s"}

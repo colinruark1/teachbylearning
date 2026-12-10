@@ -1,6 +1,7 @@
 // Landing pages (index.html, growth.html, how-we-help.html, companies.html): compounding
 // curve, 1% calculator, skill chips, the notebook sheet, and the Better Auth login dialog
-// (email + password, then TOTP two-factor). Each part runs only on the pages that have it.
+// (email + password; accounts that turned on two-factor in Settings also enter a TOTP code).
+// Each part runs only on the pages that have it.
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -138,7 +139,7 @@ addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setT
 
 // Only the home page has the dialog; the other pages link to index.html#login / #signup.
 if ($("#loginDialog")) {
-/* ---------- Login dialog (Better Auth + 2FA) ---------- */
+/* ---------- Login dialog (Better Auth; 2FA is optional, set up in stream-platform/settings.html) ---------- */
 let signedIn = false;
 // The app requires login, so a skill chip opens sign-up first for signed-out visitors.
 $("#skillChips").addEventListener("click", (e) => {
@@ -150,23 +151,21 @@ $("#skillChips").addEventListener("click", (e) => {
 });
 
 const dlg = $("#loginDialog");
-const credForm = $("#credForm"), enrollForm = $("#enrollForm"), verifyForm = $("#verifyForm");
+const credForm = $("#credForm"), verifyForm = $("#verifyForm");
 const errEl = $("#loginErr");
 let mode = "login";        // "login" | "signup"
-let password = "";         // kept in memory only, to enrol 2FA right after sign-up/sign-in
 let backupMode = false;    // verify step: TOTP vs backup code
 
 const COPY = {
   login:  ["Welcome back", "Log in to keep your streak going."],
   signup: ["Join the 1%", "Create an account and start your streak today."],
-  enroll: ["Secure your account", "Two-factor authentication is required for every account."],
   verify: ["Two-factor check", "Enter the code from your authenticator app."],
 };
 const setHead = (key) => { [$("#loginTitle").textContent, $("#loginSub").textContent] = COPY[key]; };
 const showErr = (msg = "") => { errEl.textContent = msg; };
 
 const showStep = (step) => {
-  for (const f of [credForm, enrollForm, verifyForm]) f.hidden = f.dataset.step !== step;
+  for (const f of [credForm, verifyForm]) f.hidden = f.dataset.step !== step;
   setHead(step === "cred" ? mode : step);
   showErr();
   if (dlg.open) {
@@ -192,7 +191,7 @@ const nextUrl = () => {
   const next = new URLSearchParams(location.search).get("next") || "";
   return next.startsWith("/stream-platform/") ? next : "/stream-platform/";
 };
-const finish = () => { password = ""; location.href = nextUrl(); };
+const finish = () => { location.href = nextUrl(); };
 
 // Disable a form's submit button while a request is in flight.
 const busy = async (form, fn) => {
@@ -209,18 +208,6 @@ const friendly = (e) => ({
   INVALID_BACKUP_CODE: "That backup code didn't work.",
 }[e.code] || e.message);
 
-async function startEnroll() {
-  const { totpURI, backupCodes } = await Auth.enable2fa(password);
-  const qr = qrcode(0, "M");
-  qr.addData(totpURI);
-  qr.make();
-  $("#enrollQr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
-  $("#enrollSecret").textContent = new URL(totpURI).searchParams.get("secret");
-  $("#enrollBackup").innerHTML = backupCodes.map((c) => `<li><code>${c}</code></li>`).join("");
-  enrollForm.code.value = "";
-  showStep("enroll");
-}
-
 const setBackupMode = (on) => {
   backupMode = on;
   $("#verifyLabel").textContent = on ? "Backup code" : "6-digit code from your authenticator app";
@@ -234,29 +221,18 @@ credForm.addEventListener("submit", (e) => {
   e.preventDefault();
   busy(credForm, async () => {
     const email = credForm.email.value.trim();
-    password = credForm.password.value;
+    const password = credForm.password.value;
     if (!credForm.email.checkValidity() || !email) throw new Error("Enter a valid email address.");
     if (password.length < 8) throw new Error("Password must be at least 8 characters.");
 
     if (mode === "signup") {
       const name = credForm.name.value.trim() || email.split("@")[0];
-      await Auth.signUp(name, email, password);
-      return startEnroll();
+      await Auth.signUp(name, email, password); // signs the new account in
+      return finish();
     }
     const res = await Auth.signIn(email, password);
+    // Accounts with two-factor on (Settings) still need a code from their app.
     if (res?.twoFactorRedirect) { setBackupMode(false); return showStep("verify"); }
-    // Signed in but 2FA was never finished — require it before entering the app.
-    if (!res?.user?.twoFactorEnabled) return startEnroll();
-    finish();
-  });
-});
-
-enrollForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  busy(enrollForm, async () => {
-    const code = enrollForm.code.value.replace(/\s/g, "");
-    if (!/^\d{6}$/.test(code)) throw new Error("Enter the 6-digit code from your app.");
-    await Auth.verifyTotp(code);
     finish();
   });
 });
@@ -279,7 +255,6 @@ $("#useBackup").addEventListener("click", () => setBackupMode(!backupMode));
 $("#loginSwitch").addEventListener("click", () => setMode(mode === "login" ? "signup" : "login"));
 $("#loginClose").addEventListener("click", () => dlg.close());
 dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); }); // backdrop click
-dlg.addEventListener("close", () => { password = ""; });
 
 document.querySelectorAll("[data-open-login]").forEach((btn) =>
   btn.addEventListener("click", () => openLogin(btn.dataset.mode || "login")));

@@ -25,8 +25,7 @@
     .then((r) => (r.ok ? r.json() : null))
     .then((session) => {
       const user = session?.user;
-      // A session without 2FA means sign-up was abandoned before enrolling an authenticator.
-      if (!user || !user.twoFactorEnabled) return toLogin();
+      if (!user) return toLogin();
 
       const admin = Boolean(user.isAdmin);
       const view = admin ? getView() : "user";
@@ -47,8 +46,11 @@
         if (right) {
           // Swap the nav's Log In / Sign Up buttons for the user's name and a Log out button.
           right.querySelectorAll('a[href*="#login"], a[href*="#signup"]').forEach((a) => a.remove());
-          const name = document.createElement("span");
+          // The name links to Settings (account details, two-factor authentication).
+          const name = document.createElement("a");
           name.className = "topnav__user";
+          name.href = "settings.html";
+          name.title = "Settings";
           name.textContent = user.name || user.email;
           const out = document.createElement("button");
           out.className = "btn btn--secondary";

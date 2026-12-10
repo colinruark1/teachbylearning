@@ -73,7 +73,7 @@ function authCheck() {
   if (!baseURL) problems.push("BETTER_AUTH_URL is not set");
   else if (prod && !baseURL.startsWith("https://")) problems.push(`BETTER_AUTH_URL is ${baseURL} (should be https in production)`);
   return {
-    id: "auth", name: "Sign-in (Better Auth + 2FA)",
+    id: "auth", name: "Sign-in (Better Auth, optional 2FA)",
     status: problems.length ? "warn" : "ok",
     detail: problems.length ? problems.join("; ") + "." : `Sessions and 2FA working at ${baseURL}.`,
     fix: problems.length ? "Set the variables in Vercel → Settings → Environment Variables (see .env.example)." : undefined,

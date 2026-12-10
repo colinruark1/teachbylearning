@@ -1,0 +1,41 @@
+/* Settings page (settings.html). Colors come from palette.css. */
+.settings { max-width: 680px; margin: 0 auto; padding: calc(var(--nav-h) + 28px) 24px 64px; }
+.settings__head { margin-bottom: 20px; }
+.settings__title { font-size: 26px; font-weight: 800; margin-top: 4px; }
+.settings__card { margin-bottom: 16px; padding: 18px; }
+.settings__card p { margin: 0 0 10px; line-height: 1.5; }
+
+.settings__facts { margin: 0; display: grid; gap: 8px; }
+.settings__facts div { display: flex; gap: 12px; }
+.settings__facts dt { width: 70px; color: var(--text-muted); }
+.settings__facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.tfa__status { font-weight: 700; color: var(--text-muted); }
+.tfa__status--on { color: var(--ok); }
+.tfa__note { background: var(--warn-bg); border-left: 3px solid var(--warn); border-radius: 6px; padding: 8px 12px; }
+
+.tfa__form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 8px 0 4px; }
+.tfa__field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-muted); }
+.tfa__field .field { min-width: 220px; }
+
+.tfa__more { margin-top: 10px; }
+.tfa__more summary { cursor: pointer; font-weight: 600; }
+.tfa__more[open] summary { margin-bottom: 8px; }
+
+.tfa__steps { margin: 0; padding-left: 20px; display: grid; gap: 16px; line-height: 1.5; }
+.tfa__qr { width: 180px; margin: 10px 0; padding: 8px; background: var(--qr-bg); border-radius: 8px; }
+.tfa__qr svg { display: block; width: 100%; height: auto; }
+.tfa__key { display: inline-block; margin-top: 6px; overflow-wrap: anywhere; }
+
+.tfa__codes { margin-top: 10px; }
+.tfa__codes ul {
+  list-style: none; margin: 8px 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px;
+}
+.tfa__codes code { font-size: 14px; }
+
+@media (max-width: 600px) {
+  .settings { padding-inline: 12px; }
+  .tfa__field .field { min-width: 0; width: 100%; }
+}
+.tfa__qr svg path, .tfa__qr svg rect { shape-rendering: crispEdges; }

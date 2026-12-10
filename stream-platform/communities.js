@@ -120,7 +120,7 @@ function load() {
       return saved;
     }
   } catch {}
-  return { posts: [], joined: [], requests: [], real: true };
+  return { posts: [], requests: [], real: true };
 }
 
 const state = load();
@@ -193,16 +193,46 @@ async function uploadLocalCheckinPosts() {
   persist();
 }
 
+// ---------- Community membership (api/communities.js `members`) ----------
+let joined = [];        // ids of the communities you've joined
+let memberCounts = {};  // community id → member count
+const isJoined = (id) => joined.includes(id);
+const setMembers = (m) => { joined = m.joined; memberCounts = m.counts; };
+
+// Earlier versions saved joins only in this browser (state.joined). Join those on the
+// server once, then drop the local list.
+async function uploadLocalJoins() {
+  const local = state.joined || [];
+  for (const id of local) {
+    if (!SKILLS.some((s) => s.id === id)) continue;
+    setMembers(await communityApi(`members/${encodeURIComponent(id)}`, { method: "POST" }));
+  }
+  delete state.joined;
+  if (local.length) persist();
+}
+
+async function loadMembers() {
+  try {
+    await uploadLocalJoins();
+    setMembers(await communityApi("members"));
+  } catch (e) {
+    toast(`Couldn't load the communities you've joined. ${e.message}`);
+  }
+}
+
 async function loadShared() {
   const groupsLoad = Audience.load().catch(() => []); // your groups, for the audience pickers
+  const membersLoad = loadMembers();
   try {
     await uploadLocalCheckinPosts();
     shared = (await communityApi("posts")).posts.map(upsert);
   } catch (e) {
     toast(`Couldn't load community posts. ${e.message}`);
+    await membersLoad;
+    render();
     return;
   }
-  await groupsLoad;
+  await Promise.all([groupsLoad, membersLoad]);
   render();
 }
 
@@ -621,7 +651,7 @@ function communityGridHTML() {
   }
   return `<div class="skill-grid">${list
     .map((s) =>
-      skillCard(s, `${state.joined.includes(s.id) ? "Joined · " : ""}${plural(counts[s.id] || 0, "post")}`, liveIn(s.id).length)
+      skillCard(s, `${isJoined(s.id) ? "Joined · " : ""}${plural(memberCounts[s.id] || 0, "member")} · ${plural(counts[s.id] || 0, "post")}`, liveIn(s.id).length)
     )
     .join("")}</div>`;
 }
@@ -638,7 +668,7 @@ function renderSidenav() {
     item("#", !view.skill, ICONS.grid, null, "All communities", "Discover & request", LIVE_STREAMS.length) +
     SKILLS.map((s) =>
       item(skillHref(s.id), view.skill?.id === s.id, s.icon, s.hue, s.name,
-        state.joined.includes(s.id) ? "Joined" : s.subs.join(", "), liveIn(s.id).length)
+        isJoined(s.id) ? "Joined" : s.subs.join(", "), liveIn(s.id).length)
     ).join("");
 }
 
@@ -705,7 +735,7 @@ function renderSkill() {
   const progress = posts.filter((p) => p.kind === "progress").sort(sort === "new" ? (a, b) => b.t - a.t : byPopular);
   const threads = posts.filter((p) => p.kind === "thread").sort((a, b) => lastActivity(b) - lastActivity(a));
   const live = liveIn(s.id, sub);
-  const joined = state.joined.includes(s.id);
+  const member = isJoined(s.id);
   // This page's URL with some params changed (pass sub: null to clear the topic).
   const here = ({ tab: t = tab, sub: u = sub, sort: o = sort } = {}) =>
     skillHref(s.id, { tab: t, ...(u ? { sub: u } : {}), ...(o === "new" ? { sort: o } : {}) });
@@ -719,10 +749,10 @@ function renderSkill() {
       <div class="skill-head__text">
         <h1 class="skill-head__name">${s.name}</h1>
         <p class="skill-head__blurb">${s.blurb}</p>
-        <p class="skill-head__stats">${plural(inSkill.filter(isPublic).length, "post")}${
+        <p class="skill-head__stats">${plural(memberCounts[s.id] || 0, "member")} · ${plural(inSkill.filter(isPublic).length, "post")}${
           live.length ? ` · <span class="live-dot"></span>${live.length} live now` : ""}</p>
       </div>
-      <button class="btn ${joined ? "btn--secondary" : "btn--primary"}" data-action="join" aria-pressed="${joined}">${joined ? "Joined ✓" : "Join community"}</button>
+      <button class="btn ${member ? "btn--secondary" : "btn--primary"}" data-action="join" aria-pressed="${member}">${member ? "Joined ✓" : "Join community"}</button>
     </header>
 
     ${tab === "groups" ? "" : `<nav class="chips" aria-label="Topics">
@@ -963,11 +993,16 @@ main.addEventListener("click", (e) => {
       render();
       break;
     case "join": {
-      const sid = view.skill.id;
-      state.joined = state.joined.includes(sid) ? state.joined.filter((x) => x !== sid) : [...state.joined, sid];
-      persist();
-      render();
-      if (state.joined.includes(sid)) toast(`You joined ${view.skill.name}. Welcome!`);
+      const s = view.skill;
+      const join = !isJoined(s.id);
+      el.disabled = true;
+      communityApi(`members/${encodeURIComponent(s.id)}`, { method: join ? "POST" : "DELETE" })
+        .then((m) => {
+          setMembers(m);
+          render();
+          toast(join ? `You joined ${s.name}. Welcome!` : `You left ${s.name}.`);
+        })
+        .catch((ex) => { el.disabled = false; toast(ex.message); });
       break;
     }
     case "copy-link": {

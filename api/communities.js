@@ -18,6 +18,10 @@
 //   GET    posts/:id/media/:n             photo n of a post written on the Communities page
 //   POST   share                          { checkinId, body, visibility, groups } → posts one of your
 //                                         check-ins to the community its commitment shares to (once)
+// Community membership
+//   GET    members                        { joined: [skill ids], counts: { skill: member count } }
+//   POST   members/:skill                 join a community (joining twice is fine) → same shape as GET
+//   DELETE members/:skill                 leave it → same shape as GET
 // Groups
 //   GET    groups[?skill=]                { mine, discover }: your groups, and listed ones in that community
 //   POST   groups                         { skill, name, description, rules, access, posting } → create (you own it)
@@ -50,6 +54,27 @@ const VISIBILITY = ["public", "unlisted", "private"];
 const visibleSql = `(p.user_id = $1 or p.visibility in ('public', 'unlisted') or exists (
   select 1 from group_post vg join group_member vm on vm.group_id = vg.group_id and vm.user_id = $1 and vm.status = 'active'
   where vg.post_id = p.id))`;
+
+/* ---------- Community membership ---------- */
+
+// The communities you've joined, and how many members each community has.
+async function memberships(user) {
+  const { rows } = await pool.query(
+    "select skill, count(*)::int as n, bool_or(user_id = $1) as mine from community_member group by skill", [user.id]);
+  const live = rows.filter((r) => isCommunity(r.skill));
+  return {
+    joined: live.filter((r) => r.mine).map((r) => r.skill),
+    counts: Object.fromEntries(live.map((r) => [r.skill, r.n])),
+  };
+}
+
+async function setMembership(user, skill, join) {
+  if (!isCommunity(skill)) throw new HttpError(404, "Unknown community.");
+  await pool.query(join
+    ? "insert into community_member (user_id, skill) values ($1, $2) on conflict do nothing"
+    : "delete from community_member where user_id = $1 and skill = $2", [user.id, skill]);
+  return memberships(user);
+}
 
 /* ---------- Reading ---------- */
 
@@ -332,6 +357,9 @@ async function route(request, path) {
   if ((a = is("GET", /^posts\/(\d+)\/media\/(\d+)$/))) return postMedia(user, toId(a[0]), Number(a[1]));
 
   // Groups
+  if (is("GET", /^members$/)) return json(await memberships(user));
+  if ((a = is("POST", /^members\/([\w-]+)$/))) return json(await setMembership(user, a[0], true));
+  if ((a = is("DELETE", /^members\/([\w-]+)$/))) return json(await setMembership(user, a[0], false));
   if (is("GET", /^groups$/)) return json(await groups.listGroups(user, url.searchParams.get("skill")));
   if (is("POST", /^groups$/)) return json(await groups.createGroup(user, body), 201);
   if ((a = is("GET", /^groups\/(\d+)$/))) return json(await groups.getGroup(user, toId(a[0])));

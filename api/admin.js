@@ -45,7 +45,7 @@ const when = (t) => {
 async function schemaCheck() {
   const tables = ["habit_commitment", "habit_checkin", "phone_link", "webhook_event", "app_heartbeat", "strava_link",
     "community_post", "community_like", "community_comment", "community_post_media",
-    "community_group", "group_member", "group_invite", "group_post"];
+    "community_group", "group_member", "group_invite", "group_post", "community_member"];
   const { rows } = await pool.query(
     `select t, to_regclass(t) is not null as present from unnest($1::text[]) as t`, [tables]);
   const cols = [["user", "onboardedAt"], ["habit_checkin", "proof_storage"], ["habit_checkin", "proof_transcript"], ["habit_commitment", "community"], ["phone_link", "last_inbound_at"],

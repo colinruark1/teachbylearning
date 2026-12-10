@@ -97,6 +97,17 @@ create table if not exists community_post_media (
   primary key (post_id, position)
 );
 
+-- Community membership: who has joined which community (skill). Joining doesn't change what
+-- anyone can see (public posts reach every signed-in member either way); it marks the
+-- communities you follow and gives each community a member count.
+create table if not exists community_member (
+  user_id     text not null references "user"(id) on delete cascade,
+  skill       text not null,
+  created_at  timestamptz not null default now(),
+  primary key (user_id, skill)
+);
+create index if not exists community_member_skill on community_member (skill);
+
 -- Groups inside a community (skill), for sharing with a few people instead of everyone.
 --   access   open      listed in the community; anyone can join
 --            approval  listed; people ask to join and an admin approves them

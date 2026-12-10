@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vercel dev",
+    "start": "vercel dev",
     "migrate": "npx auth@1.7.26 migrate --config lib/auth.js --yes && node scripts/migrate.js",
     "reminders:dev": "node scripts/dev-reminders.js",
     "messaging:webhook": "node scripts/register-webhook.js",

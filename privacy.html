@@ -51,7 +51,7 @@
         <h2 data-rule>The short version</h2>
         <ul data-rule>
           <li>We collect what you give us (account details, commitments, check-ins, posts) and how you use the site (analytics through PostHog).</li>
-          <li>Anything you share to a community is visible to every signed-in member.</li>
+          <li>You choose who sees each post: every signed-in member (public), anyone with its link (unlisted), or only you, plus the members of any groups you share it with.</li>
           <li>We don't sell your personal information or use it for third-party advertising.</li>
           <li>You can ask us for a copy of your data, or to delete it, at any time.</li>
         </ul>
@@ -72,13 +72,14 @@
       </ul>
       <h3 data-rule>When you post and interact</h3>
       <ul data-rule>
-        <li><b>Community content:</b> check-ins you share, progress posts, discussion threads, comments, likes and community requests, along with your display name and the time you posted.</li>
-        <li>Some community features still save content only in your own browser (its local storage) until they move to our servers. That content stays on your device and isn't visible to others.</li>
+        <li><b>Community content:</b> check-ins you share, progress posts and their photos, discussion threads, comments, likes and community requests, along with your display name, the time you posted, and who you chose to share each post with.</li>
+        <li><b>Groups:</b> the groups you create, join or ask to join, your role in each, any note you send with a join request, and the invite links that group admins make.</li>
+        <li>Joining a community and community requests are still saved only in your own browser (its local storage), as are posts saved by earlier versions of the site. That content stays on your device and isn't visible to others.</li>
       </ul>
       <h3 data-rule>Optional features</h3>
       <ul data-rule>
         <li><b>Phone reminders:</b> if you connect a phone, we store your number, whether you verified it, the reminders we send, and the replies you send back (such as DONE, SKIP or STOP).</li>
-        <li><b>Strava:</b> if you connect Strava, we store access tokens (encrypted) and read the activities you choose to attach to your posts. You can disconnect at any time, which revokes our access.</li>
+        <li><b>Strava:</b> if you connect Strava, we store access tokens (encrypted) and read the activities you choose to attach to your posts. An activity you attach is shown only to you, never to other members. You can disconnect at any time, which revokes our access.</li>
       </ul>
       <h3 data-rule>Analytics (PostHog)</h3>
       <p data-rule>We use PostHog to understand how people use the site so we can improve it. PostHog may record:</p>
@@ -102,7 +103,7 @@
 
       <h2 data-rule>3. Who can see what</h2>
       <ul data-rule>
-        <li><b>Other members</b> can see anything you share to a community, including your display name and any photo or text attached.</li>
+        <li><b>Other members</b> can see the posts you share with them, including your display name and any photo or text attached: every signed-in member for public posts, anyone with the link for unlisted ones, and the members of the groups you pick. Members of a group can see who else is in it; its admins also see join requests and the notes sent with them.</li>
         <li><b>Private by default:</b> commitments, check-ins you don't share, reflections, your email and your phone number are not shown to other members.</li>
         <li><b>Our team</b> can see account details (including email and phone number) to run the service, provide support and keep it safe.</li>
       </ul>
@@ -132,7 +133,7 @@
       <ul data-rule>
         <li><b>Access and copy:</b> ask for a copy of the personal data we hold about you.</li>
         <li><b>Correct:</b> update your details, or ask us to fix anything that's wrong.</li>
-        <li><b>Delete:</b> remove a post or check-in yourself, or ask us to delete your whole account.</li>
+        <li><b>Delete:</b> remove a post or check-in yourself, change who can see a post, leave a group, or ask us to delete your whole account.</li>
         <li><b>Object or withdraw consent:</b> reply STOP to end reminders, disconnect Strava, or ask us to stop analytics for your account.</li>
         <li><b>Complain:</b> if you're in the EEA or UK, you can contact your local data protection authority.</li>
       </ul>
@@ -188,6 +189,6 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/rough-notation@0.5.1/lib/rough-notation.iife.js"></script>
-  <script src="landing.js?v=8"></script>
+  <script src="landing.js?v=9"></script>
 </body>
 </html>

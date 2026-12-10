@@ -1,5 +1,6 @@
 // Today page: one card per commitment with a check-in form (proof, what you did,
-// thoughts), the log of past check-ins, streak, and the text-reminder settings.
+// thoughts, and who sees it if it's shared: audience.js), the log of past check-ins,
+// streak, and the text-reminder settings.
 // Data comes from /api/me (api/me.js). ?habit=<id> opens that habit's form, which is
 // where the reminder bot's "Log it" links land.
 
@@ -132,9 +133,16 @@ function fieldHTML(f, d) {
   return `<label class="checkin__field ${f.type === "text" && !f.required ? "checkin__field--wide" : ""}" for="${id}">${label}${input}</label>`;
 }
 
+// Who a habit's check-ins are shared with: the last choice for this habit, else public.
+const audienceFor = (h) => {
+  const s = communityFor(h.id);
+  return (s && Audience.valid(Audience.recall(`habit.${h.id}`), Audience.postable(s.id))) || { visibility: "public", groups: [] };
+};
+
 function checkinForm(h) {
   const d = draftFor(h);
   const community = communityFor(h.id);
+  d.audience ??= audienceFor(h);
   return `
     <form class="checkin" data-habit="${h.id}" novalidate>
       <fieldset class="checkin__group">
@@ -156,8 +164,9 @@ function checkinForm(h) {
       ${community ? `
         <label class="checkin__share">
           <input type="checkbox" data-k="share" ${d.share ? "checked" : ""} />
-          <span>Post this to the <a href="${skillHref(community.id)}">${esc(community.name)}</a> community's progress feed</span>
-        </label>` : ""}
+          <span>Share this in the <a href="${skillHref(community.id)}">${esc(community.name)}</a> community</span>
+        </label>
+        ${Audience.html(d.audience, Audience.postable(community.id), community, { legend: "Who can see it" })}` : ""}
       <p class="ob__err" data-err role="alert"></p>
       <div class="checkin__actions">
         <button type="button" class="btn btn--secondary" data-action="close">Cancel</button>
@@ -226,8 +235,13 @@ function proofHTML(c) {
 function shareHTML(c) {
   const s = communityFor(c.habit);
   if (c.postId) {
-    const where = s ? ` in ${esc(s.name)}` : "";
-    return s ? `<p class="log__share muted">${check} <a href="${skillHref(s.id, { sort: "new" })}">Posted${where}</a></p>` : "";
+    // Where it went: the community if public, plus any groups.
+    const groups = (c.postGroups || []).join(", ");
+    const vis = c.postVisibility || "public";
+    const label = vis === "public" ? `Posted to ${[s?.name, groups].filter(Boolean).join(", ")}`
+      : vis === "private" ? (groups ? `Posted privately to ${groups}` : "Posted privately (only you)")
+      : groups ? `Posted to ${groups} (unlisted)` : "Posted as unlisted (link only)";
+    return `<p class="log__share muted">${check} <a href="communities.html#post=${c.postId}">${esc(label)}</a></p>`;
   }
   return s ? `<button type="button" class="link-btn log__share" data-action="share" data-id="${c.id}">Post to ${esc(s.name)}</button>` : "";
 }
@@ -339,10 +353,12 @@ document.addEventListener("click", async (e) => {
       const c = data.checkins.find((x) => String(x.id) === a.dataset.id);
       a.disabled = true;
       try {
-        const post = await shareCheckin(habitById(c.habit), c);
-        c.postId = post.id;
+        const h = habitById(c.habit);
+        const audience = audienceFor(h);
+        const post = await shareCheckin(h, c, audience);
+        Object.assign(c, { postId: post.id, postVisibility: post.visibility, postGroups: post.groups.map((g) => g.name) });
         renderLog();
-        toast(`Posted to ${communityFor(c.habit)?.name || "the community"}.`);
+        toast(`Posted to ${Audience.where(audience, Audience.postable(post.skill), communityFor(c.habit)?.name || "the community")}.`);
       } catch (ex) {
         a.disabled = false;
         toast(ex.message);
@@ -365,7 +381,8 @@ document.addEventListener("input", (e) => {
   const form = e.target.closest(".checkin");
   if (!form) return;
   const d = draftFor(habitById(form.dataset.habit));
-  if (e.target.dataset.detail) d.details[e.target.dataset.detail] = e.target.value;
+  if (e.target.closest("[data-audience]")) d.audience = Audience.read(e.target.closest("[data-audience]"));
+  else if (e.target.dataset.detail) d.details[e.target.dataset.detail] = e.target.value;
   else if (e.target.type === "checkbox") d[e.target.dataset.k] = e.target.checked;
   else if (e.target.dataset.k) d[e.target.dataset.k] = e.target.value;
 });
@@ -425,17 +442,24 @@ document.addEventListener("submit", async (e) => {
     data.checkins.unshift(saved);
     if (!data.activeDays.includes(saved.day)) data.activeDays.unshift(saved.day);
     const community = d.share ? communityFor(h.id) : null;
+    const audience = d.audience || audienceFor(h);
     let shared = false, shareError = "";
     if (community) {
-      try { saved.postId = (await shareCheckin(h, saved)).id; shared = true; } catch (ex) { shareError = ex.message; }
+      try {
+        const post = await shareCheckin(h, saved, audience);
+        Object.assign(saved, { postId: post.id, postVisibility: post.visibility, postGroups: post.groups.map((g) => g.name) });
+        shared = true;
+        Audience.remember(`habit.${h.id}`, audience);
+      } catch (ex) { shareError = ex.message; }
     }
+    const where = community && Audience.where(audience, Audience.postable(community.id), community.name);
     delete drafts[h.id];
     openHabit = null;
     renderHead();
     renderCards();
     renderLog();
-    toast(shared ? `${h.name} logged and posted to ${community.name}.`
-      : community ? `${h.name} logged, but it couldn't be posted to ${community.name}. ${shareError} You can post it from your log.`
+    toast(shared ? `${h.name} logged and posted to ${where}.`
+      : community ? `${h.name} logged, but it couldn't be posted to ${where}. ${shareError} You can post it from your log.`
       : `${h.name} logged. That's your 1% for today.`);
   } catch (ex) {
     err.textContent = ex.message;
@@ -447,7 +471,8 @@ document.addEventListener("submit", async (e) => {
 
 (async function init() {
   try {
-    data = await meApi("state");
+    // Your groups too, for the "Who can see it" picker (a failure just means no groups to pick).
+    [data] = await Promise.all([meApi("state"), Audience.load().catch(() => [])]);
   } catch (e) {
     $("#habitCards").innerHTML = `<p class="empty">${esc(e.message)}</p>`;
     return;

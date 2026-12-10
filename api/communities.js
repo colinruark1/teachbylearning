@@ -1,77 +1,195 @@
-// Community posts that every signed-in member can see. vercel.json rewrites
-// /api/communities/<path> to /api/communities?__path=<path>.
+// Community posts and groups. vercel.json rewrites /api/communities/<path> to
+// /api/communities?__path=<path>. Group rules live in lib/groups.js.
 //
-//   GET    /api/communities/posts               recent posts (all communities), with likes and comments
-//   POST   /api/communities/share               { checkinId, body } → posts one of your check-ins to
-//                                               the community its commitment shares to (once per check-in)
-//   DELETE /api/communities/posts/:id           delete your own post (the check-in stays)
-//   POST   /api/communities/posts/:id/like      toggle your like → { likes, liked }
-//   POST   /api/communities/posts/:id/comments  { body } → the new comment
-//   GET    /api/communities/posts/:id/photo     the post's photo (the check-in's proof photo)
-import { HttpError, bad, json, str, requireUser, readBody, handler, fileResponse } from "../lib/http.js";
+// Who can see a post: its author; everyone signed in if it's public (in feeds) or unlisted
+// (by link only); and the members of every group it's in. See visibleSql.
+//
+// Posts
+//   GET    posts                          public posts in every community, plus your own
+//   POST   posts                          write a post: { skill, sub, kind: progress|thread, title, body,
+//                                         minutes, photos: [JPEG data URLs], strava, visibility, groups: [ids] }
+//   GET    posts/:id                      one post you can see (links to unlisted posts land here)
+//   DELETE posts/:id                      delete your own post (a check-in stays in your log)
+//   POST   posts/:id/audience             { visibility, groups } → change who can see your post
+//   POST   posts/:id/like                 toggle your like → { likes, liked }
+//   POST   posts/:id/comments             { body } → the new comment
+//   DELETE posts/:id/comments/:cid        delete a comment (yours, or any on your post)
+//   GET    posts/:id/photo                a check-in post's photo (the check-in's proof photo)
+//   GET    posts/:id/media/:n             photo n of a post written on the Communities page
+//   POST   share                          { checkinId, body, visibility, groups } → posts one of your
+//                                         check-ins to the community its commitment shares to (once)
+// Groups
+//   GET    groups[?skill=]                { mine, discover }: your groups, and listed ones in that community
+//   POST   groups                         { skill, name, description, rules, access, posting } → create (you own it)
+//   GET    groups/:id                     the group; members see the member list, admins also see
+//                                         requests, bans and invite links
+//   POST   groups/:id                     admins: edit settings (any of the create fields, plus announcement)
+//   DELETE groups/:id                     owner: delete the group (its posts stay with their authors)
+//   GET    groups/:id/posts               members: the group's feed (pinned posts flagged)
+//   POST   groups/:id/join                { message } → join (open) or ask to join (approval)
+//   POST   groups/:id/leave               leave, or cancel a request
+//   POST   groups/:id/members/:mid        admins: { action: approve|decline|remove|ban|unban|promote|demote|transfer }
+//   POST   groups/:id/invites             admins: { label, maxUses, expiresDays } → new invite link
+//   DELETE groups/:id/invites/:iid        admins: turn a link off
+//   POST   groups/:id/posts/:pid/pin      admins: pin or unpin a post
+//   POST   groups/:id/posts/:pid/remove   admins: take a post out of the group
+//   GET    invites/:code                  what an invite link leads to
+//   POST   invites/:code                  join by invite link → { groupId }
+import { randomUUID } from "node:crypto";
+import { HttpError, bad, json, str, requireUser, readBody, handler, fileResponse, toId, jpegFromDataUrl } from "../lib/http.js";
 import { pool } from "../lib/db.js";
 import { storage } from "../lib/storage/index.js";
-import { shareTarget } from "../lib/communities.js";
+import { COMMUNITIES, isCommunity, shareTarget, hueFor } from "../lib/communities.js";
+import * as groups from "../lib/groups.js";
 
 const LIMIT = 300;
+const MAX_PHOTOS = 4;
+const VISIBILITY = ["public", "unlisted", "private"];
 
-// A stable avatar color per account, so other members don't see account ids.
-const hueFor = (id) => [...String(id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-
-const postId = (raw) => {
-  const id = Number(raw);
-  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(404, "Not found.");
-  return id;
-};
+// SQL: can user $1 see post p?
+const visibleSql = `(p.user_id = $1 or p.visibility in ('public', 'unlisted') or exists (
+  select 1 from group_post vg join group_member vm on vm.group_id = vg.group_id and vm.user_id = $1 and vm.status = 'active'
+  where vg.post_id = p.id))`;
 
 /* ---------- Reading ---------- */
 
-// Posts in the shape communities.js renders. `onlyId` fetches a single post.
-async function listPosts(user, onlyId = null) {
+// Posts in the shape communities.js renders.
+//   { id }     one post, if the user can see it
+//   { group }  a group's feed (the caller has checked membership), pinned first
+//   {}         public posts plus the user's own
+async function listPosts(user, { id = null, group = null } = {}) {
+  const where = id ? `p.id = $2 and ${visibleSql}` : group ? "true" : "(p.visibility = 'public' or p.user_id = $1)";
+  const params = [user.id, ...(id ? [id] : group ? [group] : [])];
   const { rows: posts } = await pool.query(
-    `select p.id, p.skill, p.sub, p.kind, p.body, p.minutes, p.user_id, u.name,
+    `select p.id, p.skill, p.sub, p.kind, p.title, p.body, p.minutes, p.visibility, p.user_id, u.name,
+            case when p.user_id = $1 then p.strava end as strava,
             (extract(epoch from p.created_at) * 1000)::float8 as t,
             coalesce(c.proof_type = 'photo', false) as photo,
             case when c.proof_type = 'photo' then nullif(c.proof_transcript, '') end as transcript,
+            (select count(*) from community_post_media pm where pm.post_id = p.id)::int as photos,
             (select count(*) from community_like l where l.post_id = p.id)::int as likes,
-            exists (select 1 from community_like l where l.post_id = p.id and l.user_id = $1) as liked
+            exists (select 1 from community_like l where l.post_id = p.id and l.user_id = $1) as liked,
+            ${group ? "gp.pinned_at is not null" : "false"} as pinned
      from community_post p
      join "user" u on u.id = p.user_id
      left join habit_checkin c on c.id = p.checkin_id
-     where ($2::bigint is null or p.id = $2)
-     order by p.created_at desc
-     limit ${LIMIT}`, [user.id, onlyId]);
+     ${group ? "join group_post gp on gp.post_id = p.id and gp.group_id = $2" : ""}
+     where ${where}
+     order by ${group ? "gp.pinned_at desc nulls last," : ""} p.created_at desc
+     limit ${LIMIT}`, params);
   if (!posts.length) return [];
+  const ids = posts.map((p) => p.id);
 
   const { rows: comments } = await pool.query(
     `select cm.id, cm.post_id, cm.user_id, cm.body, u.name,
             (extract(epoch from cm.created_at) * 1000)::float8 as t
      from community_comment cm join "user" u on u.id = cm.user_id
-     where cm.post_id = any($1) order by cm.created_at`, [posts.map((p) => p.id)]);
+     where cm.post_id = any($1) order by cm.created_at`, [ids]);
   const byPost = {};
   for (const c of comments) {
     (byPost[c.post_id] ??= []).push({
-      id: c.id, user: c.name || "Member", hue: hueFor(c.user_id), body: c.body, t: c.t, mine: c.user_id === user.id,
+      id: Number(c.id), user: c.name || "Member", hue: hueFor(c.user_id), body: c.body, t: c.t, mine: c.user_id === user.id,
     });
   }
 
+  // The groups each post is in, as far as this user may know: all of them for the author,
+  // otherwise only groups the user is in.
+  const { rows: inGroups } = await pool.query(
+    `select gp.post_id, g.id, g.name from group_post gp
+     join community_group g on g.id = gp.group_id
+     join community_post p on p.id = gp.post_id
+     where gp.post_id = any($2) and (p.user_id = $1 or exists (
+       select 1 from group_member m where m.group_id = g.id and m.user_id = $1 and m.status = 'active'))
+     order by g.name`, [user.id, ids]);
+  const groupsOf = {};
+  for (const r of inGroups) (groupsOf[r.post_id] ??= []).push({ id: Number(r.id), name: r.name });
+
   return posts.map((p) => ({
-    id: p.id, kind: p.kind, skill: p.skill, sub: p.sub, body: p.body, minutes: p.minutes,
-    photo: p.photo, transcript: p.transcript, user: p.name || "Member", hue: hueFor(p.user_id), mine: p.user_id === user.id, t: p.t,
+    id: Number(p.id), kind: p.kind, skill: p.skill, sub: p.sub, title: p.title, body: p.body, minutes: p.minutes,
+    visibility: p.visibility, groups: groupsOf[p.id] || [], pinned: p.pinned, strava: p.strava,
+    photo: p.photo, photos: p.photos, transcript: p.transcript,
+    user: p.name || "Member", hue: hueFor(p.user_id), mine: p.user_id === user.id, t: p.t,
     likes: p.likes, liked: p.liked, comments: byPost[p.id] || [],
   }));
 }
 
 async function onePost(user, id) {
-  const [p] = await listPosts(user, id);
-  if (!p) throw new HttpError(404, "Not found.");
+  const [p] = await listPosts(user, { id });
+  if (!p) throw new HttpError(404, "This post was deleted, or it isn't shared with you.");
   return p;
+}
+
+// 404 unless the user can see the post.
+async function requireVisible(user, id) {
+  const { rowCount } = await pool.query(`select 1 from community_post p where p.id = $2 and ${visibleSql}`, [user.id, id]);
+  if (!rowCount) throw new HttpError(404, "This post was deleted, or it isn't shared with you.");
 }
 
 /* ---------- Writing ---------- */
 
+const visibilityOf = (v) => {
+  if (v == null) return "public";
+  if (!VISIBILITY.includes(v)) bad("Pick who can see this post.");
+  return v;
+};
+
+// A Strava activity as communities.js attaches it (only ever shown back to its author).
+function stravaOf(a) {
+  if (!a || typeof a !== "object") return null;
+  const num = (v) => (Number.isFinite(v) ? v : null);
+  return {
+    stravaId: /^\d{1,20}$/.test(String(a.stravaId ?? "")) ? String(a.stravaId) : null,
+    name: str(a.name, 200), type: str(a.type, 40),
+    distanceKm: num(a.distanceKm), movingSec: num(a.movingSec), elevM: num(a.elevM), seed: num(a.seed),
+    route: typeof a.route === "string" && /^[\d., -]{0,8000}$/.test(a.route) ? a.route : null,
+  };
+}
+
+async function createPost(user, body) {
+  const skill = body?.skill;
+  if (!isCommunity(skill)) bad("Unknown community.");
+  const sub = COMMUNITIES[skill].includes(body?.sub) ? body.sub : COMMUNITIES[skill][0];
+  const kind = body?.kind === "thread" ? "thread" : "progress";
+  const title = kind === "thread" ? str(body?.title, 140) : null;
+  if (kind === "thread" && !title) bad("Give your discussion a title.");
+  const text = str(body?.body, 4000);
+  const m = Number(body?.minutes);
+  const minutes = kind === "progress" && Number.isFinite(m) && m >= 1 ? Math.min(Math.round(m), 1440) : null;
+  const raw = Array.isArray(body?.photos) ? body.photos : [];
+  if (raw.length > MAX_PHOTOS) bad(`You can attach up to ${MAX_PHOTOS} photos.`);
+  const photos = raw.map((d) => jpegFromDataUrl(d));
+  const strava = kind === "progress" ? stravaOf(body?.strava) : null;
+  if (kind === "progress" && !text && !photos.length && !strava) bad("Write something or attach a photo or activity.");
+  const visibility = visibilityOf(body?.visibility);
+  const groupIds = await groups.postableGroups(user, skill, body?.groups);
+
+  // Photos go to file storage first; if saving the post fails, they're removed again.
+  const stored = [];
+  const client = await pool.connect();
+  try {
+    for (const bytes of photos) stored.push(await storage.put(`post/${user.id}/${randomUUID()}.jpg`, bytes, "image/jpeg"));
+    await client.query("begin");
+    const { rows: [{ id }] } = await client.query(
+      `insert into community_post (user_id, skill, sub, kind, title, body, minutes, visibility, strava)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+      [user.id, skill, sub, kind, title, text, minutes, visibility, strava]);
+    for (const [i, f] of stored.entries()) {
+      await client.query("insert into community_post_media (post_id, position, storage, ref) values ($1, $2, $3, $4)", [id, i, f.provider, f.ref]);
+    }
+    await groups.setPostGroups(client, id, groupIds);
+    await client.query("commit");
+    return onePost(user, Number(id));
+  } catch (e) {
+    await client.query("rollback").catch(() => {});
+    for (const f of stored) await storage.remove(f.provider, [f.ref]).catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
 async function shareCheckin(user, body) {
-  const checkinId = postId(body?.checkinId);
+  const checkinId = toId(body?.checkinId);
   const { rows } = await pool.query(
     `select c.habit, c.details, m.community
      from habit_checkin c
@@ -85,28 +203,63 @@ async function shareCheckin(user, body) {
   const text = str(body?.body, 4000);
   const m = Number(r.details?.minutes);
   const minutes = Number.isFinite(m) && m >= 1 ? Math.min(Math.round(m), 1440) : null;
-  // One post per check-in: sharing again (e.g. a retry) returns the existing post.
-  await pool.query(
-    `insert into community_post (user_id, skill, sub, body, minutes, checkin_id)
-     values ($1, $2, $3, $4, $5, $6) on conflict (checkin_id) do nothing`,
-    [user.id, target.skill, target.sub, text, minutes, checkinId]);
+  const visibility = visibilityOf(body?.visibility);
+  const groupIds = await groups.postableGroups(user, target.skill, body?.groups);
+  // One post per check-in: sharing again (e.g. a retry) returns the existing post unchanged.
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const { rows: [added] } = await client.query(
+      `insert into community_post (user_id, skill, sub, body, minutes, checkin_id, visibility)
+       values ($1, $2, $3, $4, $5, $6, $7) on conflict (checkin_id) do nothing returning id`,
+      [user.id, target.skill, target.sub, text, minutes, checkinId, visibility]);
+    if (added) await groups.setPostGroups(client, added.id, groupIds);
+    await client.query("commit");
+  } catch (e) {
+    await client.query("rollback");
+    throw e;
+  } finally {
+    client.release();
+  }
   const { rows: [post] } = await pool.query("select id from community_post where checkin_id = $1", [checkinId]);
-  return onePost(user, post.id);
+  return onePost(user, Number(post.id));
+}
+
+async function setAudience(user, id, body) {
+  const { rows: [p] } = await pool.query("select skill from community_post where id = $1 and user_id = $2", [id, user.id]);
+  if (!p) throw new HttpError(404, "Not found.");
+  const visibility = visibilityOf(body?.visibility);
+  const groupIds = await groups.postableGroups(user, p.skill, body?.groups);
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query("update community_post set visibility = $2 where id = $1", [id, visibility]);
+    await groups.setPostGroups(client, id, groupIds);
+    await client.query("commit");
+  } catch (e) {
+    await client.query("rollback");
+    throw e;
+  } finally {
+    client.release();
+  }
+  return onePost(user, id);
 }
 
 async function deletePost(user, id) {
+  const { rows: media } = await pool.query(
+    `select pm.storage, pm.ref from community_post_media pm join community_post p on p.id = pm.post_id
+     where p.id = $1 and p.user_id = $2`, [id, user.id]);
   const { rowCount } = await pool.query("delete from community_post where id = $1 and user_id = $2", [id, user.id]);
   if (!rowCount) throw new HttpError(404, "Not found.");
+  for (const f of media) await storage.remove(f.storage, [f.ref]).catch((e) => console.error("storage remove:", e.message));
   return { ok: true };
 }
 
 async function toggleLike(user, id) {
+  await requireVisible(user, id);
   const { rowCount } = await pool.query("delete from community_like where post_id = $1 and user_id = $2", [id, user.id]);
   if (!rowCount) {
-    const { rowCount: added } = await pool.query(
-      `insert into community_like (post_id, user_id) select id, $2 from community_post where id = $1
-       on conflict do nothing`, [id, user.id]);
-    if (!added) throw new HttpError(404, "Not found.");
+    await pool.query("insert into community_like (post_id, user_id) values ($1, $2) on conflict do nothing", [id, user.id]);
   }
   const { rows: [r] } = await pool.query(
     "select count(*)::int as likes from community_like where post_id = $1", [id]);
@@ -116,15 +269,25 @@ async function toggleLike(user, id) {
 async function addComment(user, id, body) {
   const text = str(body?.body, 1000);
   if (!text) bad("Write a comment first.");
+  await requireVisible(user, id);
   const { rows } = await pool.query(
-    `insert into community_comment (post_id, user_id, body) select id, $2, $3 from community_post where id = $1
+    `insert into community_comment (post_id, user_id, body) values ($1, $2, $3)
      returning id, (extract(epoch from created_at) * 1000)::float8 as t`, [id, user.id, text]);
-  if (!rows[0]) throw new HttpError(404, "Not found.");
-  return { id: rows[0].id, user: user.name || "Member", hue: hueFor(user.id), body: text, t: rows[0].t, mine: true };
+  return { id: Number(rows[0].id), user: user.name || "Member", hue: hueFor(user.id), body: text, t: rows[0].t, mine: true };
 }
 
-// A shared post's photo is its check-in's proof photo, visible to any signed-in member.
-async function postPhoto(id) {
+async function deleteComment(user, postId, commentId) {
+  const { rowCount } = await pool.query(
+    `delete from community_comment cm using community_post p
+     where cm.id = $2 and cm.post_id = $1 and p.id = cm.post_id and (cm.user_id = $3 or p.user_id = $3)`,
+    [postId, commentId, user.id]);
+  if (!rowCount) throw new HttpError(404, "Not found.");
+  return { ok: true };
+}
+
+// A check-in post's photo is its check-in's proof photo.
+async function postPhoto(user, id) {
+  await requireVisible(user, id);
   const { rows } = await pool.query(
     `select c.proof, c.proof_storage from community_post p
      join habit_checkin c on c.id = p.checkin_id and c.proof_type = 'photo'
@@ -133,20 +296,60 @@ async function postPhoto(id) {
   return fileResponse(await storage.open(rows[0].proof_storage, rows[0].proof));
 }
 
+async function postMedia(user, id, n) {
+  await requireVisible(user, id);
+  const { rows } = await pool.query(
+    "select storage, ref from community_post_media where post_id = $1 and position = $2", [id, n]);
+  if (!rows[0]) throw new HttpError(404, "Not found.");
+  return fileResponse(await storage.open(rows[0].storage, rows[0].ref));
+}
+
 /* ---------- Router ---------- */
 
 async function route(request, path) {
   const user = await requireUser(request);
   const m = request.method;
   const body = await readBody(request);
-  let id;
+  const url = new URL(request.url);
+  const is = (method, re) => {
+    if (m !== method) return null;
+    const match = path.match(re);
+    return match && match.slice(1);
+  };
+  let a;
 
-  if (path === "posts" && m === "GET") return json({ posts: await listPosts(user) });
-  if (path === "share" && m === "POST") return json(await shareCheckin(user, body), 201);
-  if ((id = path.match(/^posts\/(\d+)$/)?.[1]) && m === "DELETE") return json(await deletePost(user, postId(id)));
-  if ((id = path.match(/^posts\/(\d+)\/like$/)?.[1]) && m === "POST") return json(await toggleLike(user, postId(id)));
-  if ((id = path.match(/^posts\/(\d+)\/comments$/)?.[1]) && m === "POST") return json(await addComment(user, postId(id), body), 201);
-  if ((id = path.match(/^posts\/(\d+)\/photo$/)?.[1]) && m === "GET") return postPhoto(postId(id));
+  // Posts
+  if (is("GET", /^posts$/)) return json({ posts: await listPosts(user) });
+  if (is("POST", /^posts$/)) return json(await createPost(user, body), 201);
+  if (is("POST", /^share$/)) return json(await shareCheckin(user, body), 201);
+  if ((a = is("GET", /^posts\/(\d+)$/))) return json(await onePost(user, toId(a[0])));
+  if ((a = is("DELETE", /^posts\/(\d+)$/))) return json(await deletePost(user, toId(a[0])));
+  if ((a = is("POST", /^posts\/(\d+)\/audience$/))) return json(await setAudience(user, toId(a[0]), body));
+  if ((a = is("POST", /^posts\/(\d+)\/like$/))) return json(await toggleLike(user, toId(a[0])));
+  if ((a = is("POST", /^posts\/(\d+)\/comments$/))) return json(await addComment(user, toId(a[0]), body), 201);
+  if ((a = is("DELETE", /^posts\/(\d+)\/comments\/(\d+)$/))) return json(await deleteComment(user, toId(a[0]), toId(a[1])));
+  if ((a = is("GET", /^posts\/(\d+)\/photo$/))) return postPhoto(user, toId(a[0]));
+  if ((a = is("GET", /^posts\/(\d+)\/media\/(\d+)$/))) return postMedia(user, toId(a[0]), Number(a[1]));
+
+  // Groups
+  if (is("GET", /^groups$/)) return json(await groups.listGroups(user, url.searchParams.get("skill")));
+  if (is("POST", /^groups$/)) return json(await groups.createGroup(user, body), 201);
+  if ((a = is("GET", /^groups\/(\d+)$/))) return json(await groups.getGroup(user, toId(a[0])));
+  if ((a = is("POST", /^groups\/(\d+)$/))) return json(await groups.updateGroup(user, toId(a[0]), body));
+  if ((a = is("DELETE", /^groups\/(\d+)$/))) return json(await groups.deleteGroup(user, toId(a[0])));
+  if ((a = is("GET", /^groups\/(\d+)\/posts$/))) {
+    const id = toId(a[0]);
+    await groups.requireMember(user, id);
+    return json({ posts: await listPosts(user, { group: id }) });
+  }
+  if ((a = is("POST", /^groups\/(\d+)\/join$/))) return json(await groups.joinGroup(user, toId(a[0]), body));
+  if ((a = is("POST", /^groups\/(\d+)\/leave$/))) return json(await groups.leaveGroup(user, toId(a[0])));
+  if ((a = is("POST", /^groups\/(\d+)\/members\/(\d+)$/))) return json(await groups.memberAction(user, toId(a[0]), a[1], body));
+  if ((a = is("POST", /^groups\/(\d+)\/invites$/))) return json(await groups.createInvite(user, toId(a[0]), body), 201);
+  if ((a = is("DELETE", /^groups\/(\d+)\/invites\/(\d+)$/))) return json(await groups.revokeInvite(user, toId(a[0]), a[1]));
+  if ((a = is("POST", /^groups\/(\d+)\/posts\/(\d+)\/(pin|remove)$/))) return json(await groups.moderatePost(user, toId(a[0]), a[1], a[2]));
+  if ((a = is("GET", /^invites\/([\w-]+)$/))) return json(await groups.invitePreview(user, a[0]));
+  if ((a = is("POST", /^invites\/([\w-]+)$/))) return json(await groups.acceptInvite(user, a[0]));
   throw new HttpError(404, "Not found.");
 }
 

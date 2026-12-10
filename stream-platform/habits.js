@@ -119,12 +119,13 @@ const checkinPostBody = (h, checkin) => {
 
 // Posts a check-in to the community its commitment shares to (api/communities.js). The server
 // picks the community and subtopic, attaches the proof photo, and posts each check-in only once.
-async function shareCheckin(h, checkin) {
+// audience: { visibility: public|unlisted|private, groups: [ids] } (audience.js).
+async function shareCheckin(h, checkin, audience = {}) {
   let res;
   try {
     res = await fetch("/api/communities/share", {
       method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ checkinId: checkin.id, body: checkinPostBody(h, checkin) }),
+      body: JSON.stringify({ checkinId: checkin.id, body: checkinPostBody(h, checkin), ...audience }),
     });
   } catch {
     throw new Error("Can't reach the server.");

@@ -9,7 +9,7 @@
 //   POST   /api/me/phone            { phone } → sends a verification code (via lib/messaging)
 //   POST   /api/me/phone/verify     { code } → turns phone reminders on
 //   DELETE /api/me/phone            turn phone reminders off
-import { HttpError, bad, json, str, requireUser, readBody, handler, fileResponse } from "../lib/http.js";
+import { HttpError, bad, json, str, requireUser, readBody, handler, fileResponse, jpegFromDataUrl } from "../lib/http.js";
 import { randomUUID } from "node:crypto";
 import { pool } from "../lib/db.js";
 import { storage } from "../lib/storage/index.js";
@@ -45,11 +45,15 @@ async function getState(user) {
               remind_before_min as "remindBefore", community
        from habit_commitment where user_id = $1 and active order by time_local`, [user.id]),
     pool.query(
-      `select id, habit, day, proof_type as "proofType",
+      `select habit_checkin.id, habit, day, proof_type as "proofType",
               case when proof_type = 'photo' then null else proof end as proof,
-              proof_transcript as transcript, details, reflection, created_at as "createdAt",
-              (select p.id from community_post p where p.checkin_id = habit_checkin.id) as "postId"
-       from habit_checkin where user_id = $1 order by day desc, created_at desc limit 40`, [user.id]),
+              proof_transcript as transcript, details, reflection, habit_checkin.created_at as "createdAt",
+              p.id as "postId", p.visibility as "postVisibility",
+              (select coalesce(array_agg(g.name order by g.name), '{}') from group_post gp
+               join community_group g on g.id = gp.group_id where gp.post_id = p.id) as "postGroups"
+       from habit_checkin left join community_post p on p.checkin_id = habit_checkin.id
+       where habit_checkin.user_id = $1
+       order by habit_checkin.day desc, habit_checkin.created_at desc limit 40`, [user.id]),
     pool.query(
       `select distinct day from habit_checkin
        where user_id = $1 and day > current_date - 400 order by day desc`, [user.id]),
@@ -127,18 +131,11 @@ async function saveOnboarding(user, body) {
 
 /* ---------- Check-ins ---------- */
 
-const MAX_PHOTO_BYTES = 1_800_000; // the client downscales to 1280px JPEG first, so real photos are far smaller
-
 // Photos arrive as a JPEG data URL; they're stored as bytes via lib/storage.
 function parseProof(p) {
   const type = p?.type;
   if (type === "photo") {
-    const data = typeof p.data === "string" ? p.data : "";
-    const m = data.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/);
-    if (!m) bad("Attach a photo as proof.");
-    const bytes = Buffer.from(m[1], "base64");
-    if (bytes.length > MAX_PHOTO_BYTES) bad("That photo is too large.");
-    if (bytes[0] !== 0xff || bytes[1] !== 0xd8) bad("That file isn't a JPEG photo.");
+    const bytes = jpegFromDataUrl(p.data, "Attach a photo as proof.");
     // Transcribed in the browser (stream-platform/ocr.js): text, '' for "No strong OCR", or null.
     const transcript = typeof p.transcript === "string" ? p.transcript.trim().slice(0, 4000) : null;
     return { type, bytes, transcript };

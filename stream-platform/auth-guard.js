@@ -31,6 +31,9 @@
       const admin = Boolean(user.isAdmin);
       const view = admin ? getView() : "user";
       if (onPage("admin.html") && view !== "admin") return location.replace("/stream-platform/today.html");
+      // The Learn a Language demo is only for demo accounts (lib/admin.js canSeeLanguageDemo).
+      // Its script comes from /api/me/demo/spanish, which checks the same thing on the server.
+      if (onPage("language.html") && !user.languageDemo) return location.replace("/stream-platform/today.html");
 
       // New accounts pick their habits and commitments before seeing the app
       // (admins can still reach the dashboard without doing so).
@@ -77,6 +80,13 @@
         }
 
         const links = document.querySelector(".topnav__links");
+        if (user.languageDemo && links && !links.querySelector('a[href="language.html"]')) {
+          const a = document.createElement("a");
+          a.href = "language.html";
+          a.className = `topnav__link${onPage("language.html") ? " is-active" : ""}`;
+          a.textContent = "Learn a Language";
+          links.append(a);
+        }
         if (admin && view === "admin" && links) {
           const a = document.createElement("a");
           a.href = "admin.html";

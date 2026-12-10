@@ -9,6 +9,7 @@
 //   POST   /api/me/phone            { phone } → sends a verification code (via lib/messaging)
 //   POST   /api/me/phone/verify     { code } → turns phone reminders on
 //   DELETE /api/me/phone            turn phone reminders off
+//   GET    /api/me/demo/spanish     the Learn a Language demo script (lib/language-demo.js); demo accounts only
 import { HttpError, bad, json, str, requireUser, readBody, handler, fileResponse, jpegFromDataUrl } from "../lib/http.js";
 import { randomUUID } from "node:crypto";
 import { pool } from "../lib/db.js";
@@ -17,6 +18,8 @@ import { isHabit, isTimeZone } from "../lib/habits.js";
 import { isCommunity } from "../lib/communities.js";
 import { phone as channel, toE164 } from "../lib/messaging/index.js";
 import { startVerification, confirmVerification, windowOpen } from "../lib/bot.js";
+import { canSeeLanguageDemo } from "../lib/admin.js";
+import { spanishScript } from "../lib/language-demo.js";
 
 /* ---------- State ---------- */
 
@@ -265,6 +268,10 @@ async function route(request, path) {
   if (path === "phone" && m === "POST") return json(await addPhone(user, body));
   if (path === "phone" && m === "DELETE") return json(await removePhone(user));
   if (path === "phone/verify" && m === "POST") return json(await verifyPhone(user, body));
+  if (path === "demo/spanish" && m === "GET") {
+    if (!canSeeLanguageDemo(user)) throw new HttpError(404, "Not found.");
+    return json(await spanishScript());
+  }
   throw new HttpError(404, "Not found.");
 }
 

@@ -5,5 +5,10 @@
     { "source": "/api/admin/:path*", "destination": "/api/admin?__path=:path" },
     { "source": "/api/strava/:path*", "destination": "/api/strava?__path=:path" },
     { "source": "/api/communities/:path*", "destination": "/api/communities?__path=:path" }
-  ]
+  ],
+  "functions": {
+    "api/me.js": {
+      "includeFiles": "spanish_practice.md"
+    }
+  }
 }

@@ -76,6 +76,15 @@ h2, h3, p { margin: 0; }
 .topnav__user { font-weight: 600; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topnav__initial { display: none; } /* phones show this instead of the name (auth-guard.js) */
 
+/* Feedback button for signed-in users (added by auth-guard.js; set FEEDBACK_URL there) */
+.feedback-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+  border: 1px solid var(--border); border-radius: var(--radius); font-weight: 600; white-space: nowrap;
+}
+.feedback-btn:hover { background: var(--bg-hover); }
+.feedback-btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.feedback-btn .ico { flex-shrink: 0; }
+
 /* Admin-only "View as Admin / User" switch (added by auth-guard.js) */
 .view-switch { display: inline-flex; padding: 2px; gap: 2px; background: var(--bg-hover); border-radius: 6px; }
 .view-switch button { padding: 3px 9px; border-radius: 4px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
@@ -1187,6 +1196,8 @@ body.side-collapsed #collapseBtn svg { transform: scaleX(-1); }
   .topnav__user { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 14px; }
   .topnav__name { display: none; }
   .topnav__initial { display: inline; }
+  .feedback-btn { padding: 0 8px; }
+  .feedback-btn span { display: none; }
   /* iOS Safari zooms the page into any field under 16px when it's tapped. */
   input, select, textarea { font-size: 16px !important; }
   .topnav__left, .topnav__right { flex: 0 0 auto; }

@@ -35,7 +35,7 @@ The static pages can be served with `python3 -m http.server 8000` from the repo 
   - After login it redirects to `?next=` (only `/stream-platform/...` paths), else `/stream-platform/`.
 - **`stream-platform/auth-guard.js`** gates the app and is loaded first in `<head>` of every app page (add it to any new page).
   - It hides the page until `/api/auth/get-session` returns a user; otherwise it redirects to `/?next=<page>#login`, failing closed.
-  - When signed in, it swaps the nav's Log In/Sign Up links for the user's name (a link to `settings.html`) and a Log out button.
+  - When signed in, it swaps the nav's Log In/Sign Up links for the user's name (a link to `settings.html`) and a Log out button, and adds a Feedback button that opens `FEEDBACK_URL` (the Google Form, set at the top of `auth-guard.js`; empty = the button shows but does nothing).
   - The gate is client-side only, which is fine while app content is static mock data. Real per-user data must be protected server-side.
   - `auth-client.js` is a small `fetch` wrapper for the REST endpoints; sessions are httpOnly cookies on path `/`.
   - QR codes come from `qrcode-generator` on cdnjs.

@@ -104,7 +104,14 @@
             fb.setAttribute("aria-disabled", "true");
             fb.title = "The feedback form isn't linked yet";
           }
-          right.prepend(fb);
+
+          // Donate: the public donate page. Same look as Feedback, and also just an icon on phones.
+          const give = document.createElement("a");
+          give.className = "feedback-btn";
+          give.href = "/donate.html";
+          give.setAttribute("aria-label", "Donate");
+          give.innerHTML = '<svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 16.5C5.5 13 3 10.5 3 7.5A3.5 3.5 0 0 1 10 6a3.5 3.5 0 0 1 7 1.5c0 3-2.5 5.5-7 9z"/></svg><span>Donate</span>';
+          right.prepend(give, fb);
         }
 
         // Log out buttons: the nav's (hidden on phones) and the one on Settings.

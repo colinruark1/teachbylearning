@@ -82,12 +82,11 @@ function renderSkills() {
 
 /* ---------- Step 2: commitments ---------- */
 
-function previewText(d, h) {
+// Automatic reminders aren't running yet, so the card says so instead of promising a message
+// ("We'll message you … before you …"). Put that back when reminders are live.
+function previewText(d) {
   if (!d.days.length) return "Pick at least one day so we know when to check in.";
-  const at = fmtTime(d.time);
-  const nudge = d.remindBefore ? `${fmtTime(minusMinutes(d.time, d.remindBefore))}` : at;
-  return `We'll message you ${fmtDays(d.days)} at <b>${nudge}</b> before you ${esc(h.verb)} at ${at}, ` +
-    `and follow up later if you haven't logged it.`;
+  return "Automatic Reminders not yet established. Consider a repeating alarm on your phone!";
 }
 
 function commitCard(h) {
@@ -115,12 +114,12 @@ function commitCard(h) {
         </label>
         <label class="commit__field">
           <span class="ob-label">Remind me</span>
-          <select class="field" data-k="remindBefore">
+          <select class="field" data-k="remindBefore" disabled title="Automatic reminders aren't set up yet">
             ${REMIND_OPTIONS.map(([v, l]) => `<option value="${v}" ${v === d.remindBefore ? "selected" : ""}>${l}</option>`).join("")}
           </select>
         </label>
       </div>
-      <p class="commit__preview" data-preview>${previewText(d, h)}</p>
+      <p class="commit__preview" data-preview>${previewText(d)}</p>
       <label class="commit__field commit__community">
         <span class="ob-label">Share check-ins to a community</span>
         <select class="field" data-k="community">
@@ -159,7 +158,7 @@ function syncCard(id) {
   card.querySelectorAll(".day").forEach((b) => b.setAttribute("aria-pressed", d.days.includes(Number(b.dataset.day))));
   const time = card.querySelector('[data-k="time"]');
   if (time.value !== d.time) time.value = d.time;
-  card.querySelector("[data-preview]").innerHTML = previewText(d, habitById(id));
+  card.querySelector("[data-preview]").innerHTML = previewText(d);
 }
 
 async function saveCommitments(e) {

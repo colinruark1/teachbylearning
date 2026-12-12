@@ -205,6 +205,7 @@ function samplePing() {
   const lines = {
     gym: `Almost ready for the gym? You're on for ${fmtTime(d.time)}.`,
     poetry: `Poetry at ${fmtTime(d.time)}. Got a pen ready?`,
+    art: `Art time at ${fmtTime(d.time)}. Get your supplies out so you can start on time.`,
     reading: `Reading time at ${fmtTime(d.time)}. Which book is on deck?`,
     leetcode: `LeetCode at ${fmtTime(d.time)}. Pick your problem now so you can start on time.`,
   };

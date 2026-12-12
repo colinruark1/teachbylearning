@@ -16,6 +16,10 @@
 //   DELETE posts/:id/comments/:cid        delete a comment (yours, or any on your post)
 //   GET    posts/:id/photo                a check-in post's photo (the check-in's proof photo)
 //   GET    posts/:id/media/:n             photo n of a post written on the Communities page
+//   POST   posts/:id/media/:n/original    author: { photo } → keep photo n's clean original (it was
+//                                         watermarked). Sent one at a time, after the post, to stay
+//                                         under the request size limit. Replaces any earlier one.
+//   GET    posts/:id/media/:n/original    author: photo n's clean original
 //   POST   share                          { checkinId, body, visibility, groups } → posts one of your
 //                                         check-ins to the community its commitment shares to (once)
 // Community membership
@@ -222,7 +226,7 @@ async function shareCheckin(user, body) {
      where c.id = $1 and c.user_id = $2`, [checkinId, user.id]);
   const r = rows[0];
   if (!r) throw new HttpError(404, "That check-in doesn't exist.");
-  const target = shareTarget(r.habit, r.community);
+  const target = shareTarget(r.habit, r.community, r.details);
   if (!target) bad("This habit isn't shared to a community. Pick one under Edit commitments.");
 
   const text = str(body?.body, 4000);
@@ -272,11 +276,13 @@ async function setAudience(user, id, body) {
 
 async function deletePost(user, id) {
   const { rows: media } = await pool.query(
-    `select pm.storage, pm.ref from community_post_media pm join community_post p on p.id = pm.post_id
+    `select pm.storage, pm.ref, pm.original_storage, pm.original_ref
+     from community_post_media pm join community_post p on p.id = pm.post_id
      where p.id = $1 and p.user_id = $2`, [id, user.id]);
   const { rowCount } = await pool.query("delete from community_post where id = $1 and user_id = $2", [id, user.id]);
   if (!rowCount) throw new HttpError(404, "Not found.");
-  for (const f of media) await storage.remove(f.storage, [f.ref]).catch((e) => console.error("storage remove:", e.message));
+  const files = media.flatMap((f) => [[f.storage, f.ref], ...(f.original_ref ? [[f.original_storage, f.original_ref]] : [])]);
+  for (const [provider, ref] of files) await storage.remove(provider, [ref]).catch((e) => console.error("storage remove:", e.message));
   return { ok: true };
 }
 
@@ -329,6 +335,37 @@ async function postMedia(user, id, n) {
   return fileResponse(await storage.open(rows[0].storage, rows[0].ref));
 }
 
+// Keeps the clean original of a watermarked post photo. Author only; a later upload replaces it.
+async function saveMediaOriginal(user, id, n, body) {
+  const bytes = jpegFromDataUrl(body?.photo);
+  const { rows } = await pool.query(
+    `select pm.original_storage, pm.original_ref from community_post_media pm
+     join community_post p on p.id = pm.post_id
+     where pm.post_id = $1 and pm.position = $2 and p.user_id = $3`, [id, n, user.id]);
+  if (!rows[0]) throw new HttpError(404, "Not found.");
+  const f = await storage.put(`original/${user.id}/${randomUUID()}.jpg`, bytes, "image/jpeg");
+  try {
+    await pool.query(
+      "update community_post_media set original_storage = $3, original_ref = $4 where post_id = $1 and position = $2",
+      [id, n, f.provider, f.ref]);
+  } catch (e) {
+    await storage.remove(f.provider, [f.ref]).catch(() => {});
+    throw e;
+  }
+  const old = rows[0];
+  if (old.original_ref) await storage.remove(old.original_storage, [old.original_ref]).catch((e) => console.error("storage remove:", e.message));
+  return { ok: true };
+}
+
+async function mediaOriginal(user, id, n) {
+  const { rows } = await pool.query(
+    `select pm.original_storage, pm.original_ref from community_post_media pm
+     join community_post p on p.id = pm.post_id
+     where pm.post_id = $1 and pm.position = $2 and p.user_id = $3 and pm.original_ref is not null`, [id, n, user.id]);
+  if (!rows[0]) throw new HttpError(404, "Not found.");
+  return fileResponse(await storage.open(rows[0].original_storage, rows[0].original_ref));
+}
+
 /* ---------- Router ---------- */
 
 async function route(request, path) {
@@ -355,6 +392,8 @@ async function route(request, path) {
   if ((a = is("DELETE", /^posts\/(\d+)\/comments\/(\d+)$/))) return json(await deleteComment(user, toId(a[0]), toId(a[1])));
   if ((a = is("GET", /^posts\/(\d+)\/photo$/))) return postPhoto(user, toId(a[0]));
   if ((a = is("GET", /^posts\/(\d+)\/media\/(\d+)$/))) return postMedia(user, toId(a[0]), Number(a[1]));
+  if ((a = is("POST", /^posts\/(\d+)\/media\/(\d+)\/original$/))) return json(await saveMediaOriginal(user, toId(a[0]), Number(a[1]), body));
+  if ((a = is("GET", /^posts\/(\d+)\/media\/(\d+)\/original$/))) return mediaOriginal(user, toId(a[0]), Number(a[1]));
 
   // Groups
   if (is("GET", /^members$/)) return json(await memberships(user));

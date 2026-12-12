@@ -51,15 +51,21 @@
           name.className = "topnav__user";
           name.href = "settings.html";
           name.title = "Settings";
-          name.textContent = user.name || user.email;
+          // Phones show just the initial (styles.css), so the label carries the name.
+          const label = user.name || user.email;
+          name.setAttribute("aria-label", `${label} (Settings)`);
+          const initial = document.createElement("span");
+          initial.className = "topnav__initial";
+          initial.setAttribute("aria-hidden", "true");
+          initial.textContent = label.trim().charAt(0).toUpperCase() || "?";
+          const text = document.createElement("span");
+          text.className = "topnav__name";
+          text.textContent = label;
+          name.append(initial, text);
           const out = document.createElement("button");
           out.className = "btn btn--secondary";
           out.textContent = "Log out";
-          out.addEventListener("click", () =>
-            fetch("/api/auth/sign-out", {
-              method: "POST", credentials: "same-origin",
-              headers: { "content-type": "application/json" }, body: "{}",
-            }).finally(() => location.replace("/")));
+          out.dataset.logout = "";
           right.prepend(name, out);
 
           if (admin) {
@@ -80,6 +86,13 @@
             right.prepend(sw);
           }
         }
+
+        // Log out buttons: the nav's (hidden on phones) and the one on Settings.
+        document.querySelectorAll("[data-logout]").forEach((btn) => btn.addEventListener("click", () =>
+          fetch("/api/auth/sign-out", {
+            method: "POST", credentials: "same-origin",
+            headers: { "content-type": "application/json" }, body: "{}",
+          }).finally(() => location.replace("/"))));
 
         const links = document.querySelector(".topnav__links");
         if (user.languageDemo && links && !links.querySelector('a[href="language.html"]')) {

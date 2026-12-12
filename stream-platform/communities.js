@@ -523,6 +523,7 @@ function progressComposer(s, sub) {
         placeholder="Share your ${esc(s.name.toLowerCase())} progress — what did you practice, what clicked, what's still hard?"></textarea>
     </div>
     <div class="attachments" id="attachments">${attachmentsHTML()}</div>
+    ${s.watermark ? Watermark.html() : ""}
     ${s.strava ? `<div id="stravaSlot">${stravaPanelHTML()}</div>` : ""}
     ${composerAudience(s)}
     <div class="composer__bar">
@@ -1078,14 +1079,25 @@ function submitPost(form, data, body) {
   const label = btn.textContent;
   btn.disabled = true;
   btn.textContent = "Posting…";
-  communityApi("posts", {
-    method: "POST",
-    body: {
-      skill: s.id, sub: data.get("sub"), kind, title, body, minutes, ...audience,
-      photos: kind === "progress" ? draft.media.filter((m) => m.type === "image").map((m) => m.src) : [],
-      strava: kind === "progress" ? draft.strava : null,
-    },
-  })
+  // Photos are stamped again from their clean copies, in case a watermark change hasn't been redrawn yet.
+  const images = kind === "progress" ? draft.media.filter((m) => m.type === "image") : [];
+  const stamped = Boolean(s.watermark && Watermark.get().on);
+  let missedOriginals = 0;
+  Promise.all(images.map((m) => (stamped && m.clean ? Watermark.stamp(m.clean) : m.src)))
+    .then((photos) => communityApi("posts", {
+      method: "POST",
+      body: {
+        skill: s.id, sub: data.get("sub"), kind, title, body, minutes, ...audience, photos,
+        strava: kind === "progress" ? draft.strava : null,
+      },
+    }))
+    .then(async (raw) => {
+      // Watermarked photos: keep each clean original too (private to you, for undo/rollback).
+      // One request per photo keeps each under the server's size limit. The post is already
+      // live, so a failure here only means that photo has no clean copy on file.
+      if (stamped) missedOriginals = await saveOriginals(raw.id, images.map((m) => m.clean));
+      return raw;
+    })
     .then((raw) => {
       const p = upsert(raw);
       shared.unshift(p);
@@ -1093,7 +1105,8 @@ function submitPost(form, data, body) {
       if (!group) Audience.remember(`skill.${s.id}`, audience);
       resetDraft();
       if (kind === "thread") openThreads.add(p.id);
-      toast(`Posted to ${Audience.where(audience, Audience.postable(s.id), s.name)}.`);
+      toast(`Posted to ${Audience.where(audience, Audience.postable(s.id), s.name)}.${
+        missedOriginals ? ` The unwatermarked copy of ${missedOriginals === 1 ? "1 photo" : `${missedOriginals} photos`} couldn't be saved.` : ""}`);
       // A brand-new post would sit low in Popular, so show Recent where it's on top.
       if (kind === "progress" && view.mode === "skill" && view.sort !== "new") {
         location.hash = skillHref(s.id, { tab: "progress", ...(view.sub ? { sub: view.sub } : {}), sort: "new" }).split("#")[1];
@@ -1104,6 +1117,22 @@ function submitPost(form, data, body) {
       btn.textContent = label;
       toast(ex.message);
     });
+}
+
+// Uploads the clean originals of a new post's watermarked photos (null = none for that photo),
+// trying each twice. Resolves to how many couldn't be saved.
+async function saveOriginals(postId, cleans) {
+  let missed = 0;
+  for (const [n, photo] of cleans.entries()) {
+    if (!photo) continue;
+    const send = () => communityApi(`posts/${postId}/media/${n}/original`, { method: "POST", body: { photo } });
+    try {
+      await send().catch(send);
+    } catch {
+      missed++;
+    }
+  }
+  return missed;
 }
 
 // "Who can see this" on your own posts.
@@ -1206,7 +1235,9 @@ $("#mediaInput").addEventListener("change", async (e) => {
   for (const f of files) {
     if (isImageFile(f)) {
       try {
-        draft.media.push({ type: "image", label: f.name, src: await downscale(f) });
+        // `clean` is kept so the watermark can be redrawn when its settings change.
+        const clean = await downscale(f);
+        draft.media.push({ type: "image", label: f.name, clean, src: view.skill?.watermark ? await Watermark.stamp(clean) : clean });
       } catch (err) {
         toast(`Couldn't read ${f.name}. ${err.message}`);
       }
@@ -1214,6 +1245,23 @@ $("#mediaInput").addEventListener("change", async (e) => {
       // Videos aren't stored on the server yet, so posts can't carry them.
       toast("Videos can't be posted yet. Add photos instead.");
     }
+  }
+  refreshAttachments();
+});
+
+// Watermark settings changed: redraw the attached photos (not the composer, which keeps focus).
+// Only the latest settings win if an earlier redraw finishes after a later one.
+let stampRun = 0;
+Watermark.bind(main, async () => {
+  if (!view.skill?.watermark) return;
+  const run = ++stampRun;
+  const media = draft.media.filter((m) => m.clean);
+  try {
+    const srcs = await Promise.all(media.map((m) => Watermark.stamp(m.clean)));
+    if (run !== stampRun) return;
+    media.forEach((m, i) => { m.src = srcs[i]; });
+  } catch (ex) {
+    toast(ex.message);
   }
   refreshAttachments();
 });

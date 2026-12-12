@@ -5,6 +5,7 @@
 // proof.types: how the user can prove they did it — "photo" (downscaled JPEG),
 //   "link" (URL) or "text" (pasted work). The first type is the default.
 //   proof.ocr: transcribe photos of handwriting (ocr.js, loaded on the Today page).
+//   proof.watermark: offer to watermark the photo before it's saved (Watermark in media.js).
 // fields: the "what did you do" details stored with each check-in.
 // summary(details): one-line recap shown in the log.
 // skill + sub: the community (SKILLS id in skills.js) and subtopic that check-ins are shared
@@ -54,6 +55,30 @@ const HABITS = [
     ],
     summary: (d) => [d.title && `“${d.title}”`, d.form].filter(Boolean).join(" · "),
     reflect: "What were you trying to say? What would you change in the next draft?",
+  },
+  {
+    id: "art", name: "Making Art", hue: 175, skill: "art", sub: "Sketching",
+    tagline: "One piece a day. Done beats precious.",
+    verb: "make a piece of art",
+    example: "Every day, I will make a piece of art at 8:00 PM.",
+    defaults: { days: [0, 1, 2, 3, 4, 5, 6], time: "20:00" },
+    icon: ico('<path d="M10 2.5a7.5 7.5 0 0 0 0 15c1 0 1.5-.7 1.5-1.4 0-1-.8-1.2-.8-2.1 0-.9.7-1.3 1.6-1.3H14a3.5 3.5 0 0 0 3.5-3.5C17.5 5.6 14.1 2.5 10 2.5z"/><circle cx="6" cy="9" r="1"/><circle cx="8.5" cy="5.8" r="1"/><circle cx="12.5" cy="6" r="1"/>'),
+    proof: {
+      types: ["photo", "link"],
+      photo: "A photo, scan or screenshot of today's piece",
+      link: "Link to where you posted it (Instagram, ArtStation…)",
+      watermark: true, // offer to watermark the photo (Watermark in media.js)
+    },
+    fields: [
+      { key: "title", label: "Title", type: "text", placeholder: "Untitled is fine" },
+      // The medium also picks the community subtopic it's shared to (subFor in lib/habits.js).
+      { key: "medium", label: "Medium", type: "select", required: true,
+        options: ["Pencil", "Ink", "Charcoal", "Markers", "Watercolor", "Gouache", "Acrylic", "Oil", "Digital", "Mixed media", "Other"] },
+      { key: "minutes", label: "Minutes", type: "number", min: 1, max: 1440 },
+      { key: "subject", label: "What did you make?", type: "text", placeholder: "Hand studies, a still life, my cat" },
+    ],
+    summary: (d) => [d.title && `“${d.title}”`, d.medium, d.minutes && `${d.minutes} min`].filter(Boolean).join(" · "),
+    reflect: "What did you try today? What would you do differently on the next one?",
   },
   {
     id: "reading", name: "Reading a Book", hue: 265, skill: "reading", sub: "Reading More Often",

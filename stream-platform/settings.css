@@ -9,6 +9,7 @@
 .settings__facts div { display: flex; gap: 12px; }
 .settings__facts dt { width: 70px; color: var(--text-muted); }
 .settings__facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.settings__logout { margin-top: 14px; }
 
 .tfa__status { font-weight: 700; color: var(--text-muted); }
 .tfa__status--on { color: var(--ok); }

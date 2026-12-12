@@ -315,9 +315,14 @@
   .lfoot__copy { padding-left: 0; }
 }
 @media (max-width: 600px) {
-  .lnav { padding: 0 16px; gap: 12px; }
-  .lnav__links, .lnav__brand span { display: none; }
+  /* Two rows: logo and buttons, then the page tabs. */
+  .lnav { height: auto; flex-wrap: wrap; padding: 8px 16px 2px; gap: 0 12px; }
+  .lnav__brand span { display: none; }
   .lnav__actions { margin-left: auto; }
+  .lnav__links { order: 3; width: 100%; gap: 18px; margin: 0; padding: 4px 0; font-size: 20px; overflow-x: auto; white-space: nowrap; }
+  /* A narrower margin and binding, so the text gets more of the screen. */
+  .landing { --margin-x: 34px; }
+  .sheet { margin: 4px 8px 32px 16px; padding: 64px 14px 16px calc(var(--margin-x) + 12px); }
   .wrap { padding-block: 48px; }
   .steps { grid-template-columns: 1fr; }
   .hero-l__stats { gap: 28px; }

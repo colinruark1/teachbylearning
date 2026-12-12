@@ -96,14 +96,15 @@ function startOcr(h, d) {
 function proofInput(h, d) {
   const hint = esc(h.proof[d.proofType]);
   if (d.proofType === "photo") {
+    const wm = h.proof.watermark ? Watermark.html() : "";
     return d.photo
       ? `<div class="proof-photo"><img src="${d.photo}" alt="Your proof photo" />
            <button type="button" class="btn btn--secondary" data-action="remove-photo">Remove</button></div>
-         ${h.proof.ocr ? `<div data-ocr aria-live="polite">${ocrHTML(d.ocr)}</div>` : ""}`
+         ${h.proof.ocr ? `<div data-ocr aria-live="polite">${ocrHTML(d.ocr)}</div>` : ""}${wm}`
       : `<button type="button" class="proof-drop" data-action="pick-photo">
            <svg class="ico" viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M2 6.5h4L7.5 4h5L14 6.5h4V16H2z"/><circle cx="10" cy="11" r="3"/></svg>
            <span><b>Add a photo</b><br /><span class="muted">${hint}</span></span>
-         </button>`;
+         </button>${wm}`;
   }
   if (d.proofType === "link") {
     return `<input class="field proof-field" type="url" data-k="link" inputmode="url" placeholder="https://…"
@@ -319,10 +320,31 @@ $("#photoInput").addEventListener("change", async (e) => {
   try {
     const h = habitById(photoFor);
     const d = draftFor(h);
-    d.photo = await downscale(file);
+    // The clean copy is kept so the watermark can be redrawn when its settings change.
+    d.photoClean = await downscale(file);
+    d.photo = h.proof.watermark ? await Watermark.stamp(d.photoClean) : d.photoClean;
     if (h.proof.ocr) startOcr(h, d);
     const form = $(`.checkin[data-habit="${photoFor}"]`);
     if (form) refreshProof(form);
+  } catch (ex) {
+    toast(ex.message);
+  }
+});
+
+// Watermark settings changed: redraw this habit's photo. Only the <img> is updated, so the
+// controls keep focus while typing. Only the latest settings win if redraws finish out of order.
+Watermark.bind(document, async (box) => {
+  const form = box.closest(".checkin");
+  const h = form && habitById(form.dataset.habit);
+  const d = h && draftFor(h);
+  if (!d?.photoClean) return;
+  const run = (d.stampRun = (d.stampRun || 0) + 1);
+  try {
+    const src = await Watermark.stamp(d.photoClean);
+    if (run !== d.stampRun) return;
+    d.photo = src;
+    const img = form.querySelector(".proof-photo img");
+    if (img) img.src = src;
   } catch (ex) {
     toast(ex.message);
   }
@@ -345,7 +367,7 @@ document.addEventListener("click", async (e) => {
     case "pick-photo": photoFor = form.dataset.habit; $("#photoInput").click(); break;
     case "remove-photo": {
       const d = draftFor(habitById(form.dataset.habit));
-      Object.assign(d, { photo: "", ocr: null, ocrJob: null });
+      Object.assign(d, { photo: "", photoClean: "", ocr: null, ocrJob: null });
       refreshProof(form);
       break;
     }
@@ -379,7 +401,7 @@ document.addEventListener("click", async (e) => {
 
 document.addEventListener("input", (e) => {
   const form = e.target.closest(".checkin");
-  if (!form) return;
+  if (!form || e.target.dataset.wm) return; // watermark controls save themselves (media.js)
   const d = draftFor(habitById(form.dataset.habit));
   if (e.target.closest("[data-audience]")) d.audience = Audience.read(e.target.closest("[data-audience]"));
   else if (e.target.dataset.detail) d.details[e.target.dataset.detail] = e.target.value;
@@ -400,7 +422,13 @@ document.addEventListener("submit", async (e) => {
   let proof;
   if (d.proofType === "photo") {
     if (!d.photo) return fail("Add a photo as proof.", form.querySelector(".proof-drop"));
-    proof = { type: "photo", data: d.photo };
+    // Stamp again from the clean copy, in case a settings change hasn't been redrawn yet.
+    const stamped = Boolean(h.proof.watermark && d.photoClean && Watermark.get().on);
+    if (stamped) {
+      try { d.photo = await Watermark.stamp(d.photoClean); } catch (ex) { return fail(ex.message); }
+    }
+    // A watermarked photo also sends its clean original, which the server keeps privately.
+    proof = { type: "photo", data: d.photo, ...(stamped ? { original: d.photoClean } : {}) };
   } else if (d.proofType === "link") {
     if (!/^https?:\/\/\S+\.\S+/.test(d.link.trim())) return fail("Paste a full link, starting with https://", form.querySelector(".proof-field"));
     proof = { type: "link", url: d.link.trim() };

@@ -236,6 +236,50 @@ async function loadShared() {
   render();
 }
 
+// ---------- Daily challenges (written by admins, api/communities.js `challenges`) ----------
+let challenges = {};     // community id → { title, body } for challengeDay
+let challengeDay = null; // the local date they were loaded for
+
+function localDay(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// Loads today's challenges, once per local day. Fills in only the challenge card, so a
+// half-written post isn't lost. On failure the card stays hidden and the next visit retries.
+async function loadChallenges() {
+  const day = localDay();
+  if (challengeDay === day) return;
+  challengeDay = day;
+  challenges = {};
+  try {
+    const r = await communityApi(`challenges?day=${day}`);
+    if (challengeDay === day) challenges = r.challenges;
+  } catch (e) {
+    if (challengeDay === day) challengeDay = null;
+    console.error("challenges:", e.message);
+  }
+  const el = $("#challengeSlot");
+  if (el && view.skill) el.innerHTML = challengeHTML(view.skill);
+}
+
+function challengeHTML(s) {
+  const c = challenges[s.id];
+  if (!c) return "";
+  return `<section class="challenge" aria-labelledby="challengeTitle">
+    <p class="challenge__label">Today's challenge</p>
+    <h2 class="challenge__title" id="challengeTitle">${esc(c.title)}</h2>
+    ${c.body ? `<p class="challenge__body">${esc(c.body)}</p>` : ""}
+    <button type="button" class="btn btn--primary" data-action="take-challenge">Share your response</button>
+  </section>`;
+}
+
+// Goes to the Progress tab's composer, ready to type.
+function focusComposer() {
+  const field = main.querySelector('.composer[data-form="progress"] textarea');
+  field?.scrollIntoView({ block: "center" });
+  field?.focus({ preventScroll: true });
+}
+
 // Videos only live as session blob URLs (too big for localStorage), so drop them on save.
 function persist() {
   const posts = state.posts.map((p) =>
@@ -761,6 +805,8 @@ function renderSkill() {
       ${s.subs.map((t) => `<a class="chip ${sub === t ? "is-active" : ""}" href="${subHref(t)}">${esc(t)}</a>`).join("")}
     </nav>`}
 
+    <div id="challengeSlot">${challengeHTML(s)}</div>
+
     <section class="shelf">
       <h2 class="shelf__title">${live.length ? `<span class="live-dot"></span> ` : ""}Live now${sub ? ` in ${esc(sub)}` : ""}</h2>
       ${
@@ -860,6 +906,7 @@ function route() {
   const threadId = q.get("thread");
   if (threadId) openThreads.add(threadId);
   render();
+  loadChallenges();
   const target = threadId && main.querySelector(`[data-id="${CSS.escape(threadId)}"]`);
   target ? target.scrollIntoView({ block: "center" }) : window.scrollTo(0, 0);
 }
@@ -954,6 +1001,12 @@ main.addEventListener("click", (e) => {
     }
     case "request-query":
       addRequest(query);
+      break;
+    case "take-challenge":
+      if (view.tab === "progress") { focusComposer(); break; }
+      // route() re-renders on this same event, and was registered first.
+      window.addEventListener("hashchange", focusComposer, { once: true });
+      location.hash = skillHref(view.skill.id, { tab: "progress" }).split("#")[1];
       break;
     case "like":
       if (p.server) {

@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="palette.css?v=2" />
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=15" />
   <link rel="stylesheet" href="habits.css?v=8" />
-  <link rel="stylesheet" href="admin.css?v=4" />
+  <link rel="stylesheet" href="admin.css?v=5" />
   <script src="palette-chooser.js?v=2"></script>
 </head>
 <body class="habits-page">
@@ -50,12 +50,14 @@
 
     <ul class="admin-stats" id="stats" aria-label="Summary"></ul>
 
-    <section class="admin__section" aria-labelledby="healthTitle">
+    <section class="admin__section" aria-labelledby="challengesTitle">
       <div class="admin__section-head">
-        <h2 class="today__h2" id="healthTitle">APIs &amp; integrations</h2>
-        <p class="muted" id="healthSummary"></p>
+        <h2 class="today__h2" id="challengesTitle">Daily challenges</h2>
+        <label class="challenge-date"><span class="muted">Date</span>
+          <input class="field" type="date" id="challengeDate" /></label>
       </div>
-      <ul class="health" id="health"></ul>
+      <div class="challenge-week" id="challengeWeek" role="group" aria-label="Next 7 days"></div>
+      <div class="challenge-forms" id="challengeForms"><p class="muted">Loading…</p></div>
     </section>
 
     <section class="admin__section" aria-labelledby="usersTitle">
@@ -80,12 +82,20 @@
         </table>
       </div>
     </section>
+
+    <section class="admin__section" aria-labelledby="healthTitle">
+      <div class="admin__section-head">
+        <h2 class="today__h2" id="healthTitle">APIs &amp; integrations</h2>
+        <p class="muted" id="healthSummary"></p>
+      </div>
+      <ul class="health" id="health"></ul>
+    </section>
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="skills.js?v=5"></script>
+  <script src="skills.js?v=6"></script>
   <script src="habits.js?v=9"></script>
-  <script src="admin.js?v=3"></script>
+  <script src="admin.js?v=4"></script>
 </body>
 </html>

@@ -26,6 +26,8 @@
 //   GET    members                        { joined: [skill ids], counts: { skill: member count } }
 //   POST   members/:skill                 join a community (joining twice is fine) → same shape as GET
 //   DELETE members/:skill                 leave it → same shape as GET
+// Daily challenges (written on the admin dashboard)
+//   GET    challenges?day=YYYY-MM-DD      { challenges: { skill: { title, body } } } for your local date
 // Groups
 //   GET    groups[?skill=]                { mine, discover }: your groups, and listed ones in that community
 //   POST   groups                         { skill, name, description, rules, access, posting } → create (you own it)
@@ -49,6 +51,7 @@ import { pool } from "../lib/db.js";
 import { storage } from "../lib/storage/index.js";
 import { COMMUNITIES, isCommunity, shareTarget, hueFor } from "../lib/communities.js";
 import * as groups from "../lib/groups.js";
+import { challengesOn } from "../lib/challenges.js";
 
 const LIMIT = 300;
 const MAX_PHOTOS = 4;
@@ -394,6 +397,8 @@ async function route(request, path) {
   if ((a = is("GET", /^posts\/(\d+)\/media\/(\d+)$/))) return postMedia(user, toId(a[0]), Number(a[1]));
   if ((a = is("POST", /^posts\/(\d+)\/media\/(\d+)\/original$/))) return json(await saveMediaOriginal(user, toId(a[0]), Number(a[1]), body));
   if ((a = is("GET", /^posts\/(\d+)\/media\/(\d+)\/original$/))) return mediaOriginal(user, toId(a[0]), Number(a[1]));
+
+  if (is("GET", /^challenges$/)) return json({ challenges: await challengesOn(url.searchParams.get("day")) });
 
   // Groups
   if (is("GET", /^members$/)) return json(await memberships(user));

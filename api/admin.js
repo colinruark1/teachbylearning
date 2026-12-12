@@ -4,6 +4,9 @@
 //   GET  /api/admin/overview   signed-up users + contact details, and integration health
 //   POST /api/admin/text       { userId, message } → messages a user's verified phone (lib/messaging)
 //   POST /api/admin/email      { userId, subject, message } → emails a user (lib/messaging)
+//   GET    /api/admin/challenges             daily challenges from yesterday on (lib/challenges.js)
+//   POST   /api/admin/challenges             { skill, day, title, body } → add or replace that day's challenge
+//   DELETE /api/admin/challenges/:skill/:day
 import { HttpError, bad, json, str, requireUser, readBody, handler } from "../lib/http.js";
 import { pool, baseURL } from "../lib/db.js";
 import { phone, email, CannotDeliver } from "../lib/messaging/index.js";
@@ -12,6 +15,7 @@ import { heartbeats } from "../lib/heartbeat.js";
 import { storage } from "../lib/storage/index.js";
 import { KINDS } from "../lib/storage/kinds.js";
 import * as strava from "../lib/strava.js";
+import { upcomingChallenges, saveChallenge, deleteChallenge } from "../lib/challenges.js";
 
 /* ---------- Users ---------- */
 
@@ -46,7 +50,7 @@ const when = (t) => {
 async function schemaCheck() {
   const tables = ["habit_commitment", "habit_checkin", "phone_link", "webhook_event", "app_heartbeat", "strava_link",
     "community_post", "community_like", "community_comment", "community_post_media",
-    "community_group", "group_member", "group_invite", "group_post", "community_member"];
+    "community_group", "group_member", "group_invite", "group_post", "community_member", "daily_challenge"];
   const { rows } = await pool.query(
     `select t, to_regclass(t) is not null as present from unnest($1::text[]) as t`, [tables]);
   const cols = [["user", "onboardedAt"], ["habit_checkin", "proof_storage"], ["habit_checkin", "proof_transcript"], ["habit_commitment", "community"], ["phone_link", "last_inbound_at"],
@@ -242,6 +246,10 @@ async function route(request, path) {
   }
   if (path === "text" && m === "POST") return json(await sendText(user, body));
   if (path === "email" && m === "POST") return json(await sendEmail(user, body));
+  if (path === "challenges" && m === "GET") return json({ challenges: await upcomingChallenges() });
+  if (path === "challenges" && m === "POST") return json(await saveChallenge(user, body));
+  const challenge = path.match(/^challenges\/([\w-]+)\/([\d-]+)$/);
+  if (challenge && m === "DELETE") return json(await deleteChallenge(challenge[1], challenge[2]));
   throw new HttpError(404, "Not found.");
 }
 

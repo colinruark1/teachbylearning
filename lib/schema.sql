@@ -226,3 +226,15 @@ create table if not exists strava_link (
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now()
 );
+
+-- Daily challenges (lib/challenges.js): one per community (skill) per calendar day, written by
+-- admins. Members see the one for their local date on the community's page.
+create table if not exists daily_challenge (
+  skill       text not null,
+  day         date not null,
+  title       text not null,                       -- the challenge itself
+  body        text not null default '',            -- optional details
+  updated_by  text references "user"(id) on delete set null,
+  updated_at  timestamptz not null default now(),
+  primary key (skill, day)
+);

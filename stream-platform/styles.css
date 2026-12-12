@@ -1105,6 +1105,17 @@ body.side-collapsed #collapseBtn svg { transform: scaleX(-1); }
 .announcement__label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; color: var(--warn); }
 .announcement p { margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* ---------- Daily challenge (community pages) ---------- */
+.challenge {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  margin-top: 16px; padding: 16px; border-radius: 8px;
+  background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent);
+}
+.challenge__label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; color: var(--text-muted); }
+.challenge__title { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.challenge__body { max-width: 70ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.challenge .btn { margin-top: 6px; }
+
 .group-form { display: flex; flex-direction: column; gap: 10px; }
 .group-form textarea { resize: vertical; }
 .form-field { display: flex; flex-direction: column; gap: 4px; }

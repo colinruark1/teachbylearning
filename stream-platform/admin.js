@@ -1,5 +1,6 @@
-// Admin dashboard: signed-up users with ways to reach them (email, phone), and the health
-// of each API/integration. Data from GET /api/admin/overview (api/admin.js), admins only.
+// Admin dashboard: daily challenges for the communities that have them, signed-up users with
+// ways to reach them (email, phone), and the health of each API/integration.
+// Data from /api/admin/overview and /api/admin/challenges (api/admin.js), admins only.
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -163,6 +164,140 @@ function renderUsers() {
   if (compose) $(`.compose[data-user="${CSS.escape(compose.id)}"] .field`)?.focus();
 }
 
+/* ---------- Daily challenges ---------- */
+
+const CHALLENGE_SKILLS = SKILLS.filter((s) => s.challenges);
+const challenges = new Map();       // "skill|day" → the saved challenge
+const challengeDrafts = new Map();  // "skill|day" → { title, body } typed but not saved
+let challengeDay = localDate();
+const challengeKey = (skill, day = challengeDay) => `${skill}|${day}`;
+
+const addDays = (day, n) => { const [y, m, d] = day.split("-").map(Number); return localDate(new Date(y, m - 1, d + n)); };
+const dayLabel = (day, opts) => { const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, opts); };
+
+function renderChallengeWeek() {
+  const today = localDate();
+  $("#challengeDate").min = today;
+  $("#challengeDate").value = challengeDay;
+  $("#challengeWeek").innerHTML = Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((day, i) => {
+    const n = CHALLENGE_SKILLS.filter((s) => challenges.has(challengeKey(s.id, day))).length;
+    const on = day === challengeDay;
+    return `<button type="button" class="challenge-day ${on ? "is-active" : ""}" data-day="${day}" aria-pressed="${on}">
+      <b>${i === 0 ? "Today" : dayLabel(day, { weekday: "short" })}</b>
+      <span>${dayLabel(day, { month: "short", day: "numeric" })}</span>
+      <span class="challenge-day__count">${n} of ${CHALLENGE_SKILLS.length} set</span>
+    </button>`;
+  }).join("");
+}
+
+const challengeStatus = (key) => challengeDrafts.has(key) ? "Unsaved changes" : challenges.has(key) ? "Saved" : "Not set";
+
+function challengeForm(s) {
+  const key = challengeKey(s.id);
+  const saved = challenges.get(key);
+  const v = challengeDrafts.get(key) || saved || { title: "", body: "" };
+  return `<form class="challenge-form" data-skill="${s.id}" data-day="${challengeDay}">
+    <div class="challenge-form__head">
+      <h3 class="mini-habit" style="--hue:${s.hue}">${s.icon}<span>${esc(s.name)}</span></h3>
+      <span class="muted" data-status>${challengeStatus(key)}</span>
+    </div>
+    <label class="challenge-form__field"><span class="ob-label">Challenge</span>
+      <input class="field" name="title" maxlength="140" required value="${esc(v.title)}" /></label>
+    <label class="challenge-form__field"><span class="ob-label">Details (optional)</span>
+      <textarea class="field" name="body" rows="4" maxlength="2000">${esc(v.body)}</textarea></label>
+    <div class="challenge-form__bar">
+      ${saved ? `<button type="button" class="btn btn--secondary" data-remove>Remove</button>` : ""}
+      <button type="submit" class="btn btn--primary">${saved ? "Save changes" : "Add challenge"}</button>
+    </div>
+  </form>`;
+}
+
+function renderChallenges() {
+  renderChallengeWeek();
+  $("#challengeForms").innerHTML = CHALLENGE_SKILLS.map(challengeForm).join("");
+}
+
+// Redraws one community's form, leaving what's being typed in the others alone.
+function refreshChallenge(skill, day) {
+  renderChallengeWeek();
+  const el = $(`.challenge-form[data-skill="${skill}"][data-day="${day}"]`);
+  if (el) el.outerHTML = challengeForm(SKILLS.find((s) => s.id === skill));
+}
+
+async function loadChallenges() {
+  try {
+    const { challenges: list } = await adminApi("challenges");
+    challenges.clear();
+    for (const c of list) challenges.set(challengeKey(c.skill, c.day), c);
+    if (challengeDay < localDate()) challengeDay = localDate(); // the page was left open overnight
+    renderChallenges();
+  } catch (e) {
+    $("#challengeForms").innerHTML = `<p class="empty">Couldn't load the challenges. ${esc(e.message)}</p>`;
+  }
+}
+
+function pickChallengeDay(day) {
+  if (!day || day < localDate()) return renderChallengeWeek();
+  challengeDay = day;
+  renderChallenges();
+}
+
+$("#challengeDate").addEventListener("change", (e) => pickChallengeDay(e.target.value));
+$("#challengeWeek").addEventListener("click", (e) => {
+  const day = e.target.closest("[data-day]")?.dataset.day;
+  if (!day) return;
+  pickChallengeDay(day);
+  $(`#challengeWeek [data-day="${day}"]`)?.focus();
+});
+
+$("#challengeForms").addEventListener("input", (e) => {
+  const form = e.target.closest(".challenge-form");
+  const key = challengeKey(form.dataset.skill, form.dataset.day);
+  challengeDrafts.set(key, { title: form.title.value, body: form.body.value });
+  $("[data-status]", form).textContent = challengeStatus(key);
+});
+
+$("#challengeForms").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const { skill, day } = form.dataset;
+  const key = challengeKey(skill, day);
+  const sent = { title: form.title.value, body: form.body.value };
+  const btn = $("[type=submit]", form);
+  btn.disabled = true;
+  try {
+    challenges.set(key, await adminApi("challenges", { method: "POST", body: { skill, day, ...sent } }));
+    // Keep anything typed while it was saving.
+    const draft = challengeDrafts.get(key);
+    if (draft && draft.title === sent.title && draft.body === sent.body) challengeDrafts.delete(key);
+    refreshChallenge(skill, day);
+    toast("Challenge saved.");
+  } catch (ex) {
+    toast(ex.message);
+    btn.disabled = false;
+  }
+});
+
+$("#challengeForms").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-remove]");
+  if (!btn) return;
+  const { skill, day } = btn.closest(".challenge-form").dataset;
+  if (!confirm("Remove this challenge?")) return;
+  btn.disabled = true;
+  try {
+    await adminApi(`challenges/${skill}/${day}`, { method: "DELETE" });
+    challenges.delete(challengeKey(skill, day));
+    challengeDrafts.delete(challengeKey(skill, day));
+    refreshChallenge(skill, day);
+    toast("Challenge removed.");
+  } catch (ex) {
+    toast(ex.message);
+    btn.disabled = false;
+  }
+});
+
+window.addEventListener("beforeunload", (e) => { if (challengeDrafts.size) e.preventDefault(); });
+
 /* ---------- Load + events ---------- */
 
 async function load() {
@@ -182,7 +317,7 @@ async function load() {
   }
 }
 
-$("#refreshBtn").addEventListener("click", load);
+$("#refreshBtn").addEventListener("click", () => { load(); loadChallenges(); });
 $("#rangeSel").addEventListener("change", renderUsers);
 $("#searchInput").addEventListener("input", renderUsers);
 
@@ -232,3 +367,4 @@ $("#userRows").addEventListener("submit", async (e) => {
 });
 
 load();
+loadChallenges();

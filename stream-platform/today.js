@@ -29,6 +29,15 @@ const check = `<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true
 const commitmentFor = (habit) => data.commitments.find((c) => c.habit === habit);
 const communityFor = (habit) => { const c = commitmentFor(habit); return c ? commitmentCommunity(c) : null; };
 
+// Daily challenge responses (challenge.js) are check-ins too, for the habit they were credited to,
+// or with habit "challenge" when they only count toward the streak.
+const challengeHabit = (c) => {
+  const s = SKILLS.find((x) => x.id === c.details.skill);
+  return { name: "Daily challenge", hue: s?.hue ?? 0, icon: s?.icon ?? "", fields: [] };
+};
+const summaryOf = (h, c) => c.proofType === "challenge"
+  ? `Daily challenge: ${c.details.challenge}${c.details.minutes ? ` · ${c.details.minutes} min` : ""}` : h.summary(c.details);
+
 const doneToday = (habit) => data.checkins.filter((c) => c.habit === habit && c.day === today());
 
 // Consecutive days with at least one check-in, ending today (or yesterday, if today isn't logged yet).
@@ -194,7 +203,7 @@ function habitCard(c) {
           <h3 class="habit-card__name">${h.name} ${status}</h3>
           <p class="habit-card__statement">“${esc(c.statement)}”</p>
           ${commitmentCommunity(c) ? `<p class="habit-card__community muted">Shared to <a href="${skillHref(commitmentCommunity(c).id)}">${esc(commitmentCommunity(c).name)}</a></p>` : ""}
-          ${done.length ? `<p class="habit-card__last">${check} ${esc(h.summary(done[0].details) || "Logged")}</p>` : ""}
+          ${done.length ? `<p class="habit-card__last">${check} ${esc(summaryOf(h, done[0]) || "Logged")}</p>` : ""}
         </div>
         ${isOpen ? "" : `<button type="button" class="btn ${done.length ? "btn--secondary" : "btn--primary"}" data-action="open" data-habit="${h.id}">${btn}</button>`}
       </div>
@@ -228,13 +237,14 @@ function proofHTML(c) {
     try { const u = new URL(c.proof); label = u.host + (u.pathname.length > 1 ? u.pathname : ""); } catch { /* show raw */ }
     return `<a class="log__link" href="${esc(c.proof)}" target="_blank" rel="noopener nofollow">${esc(label)} ↗</a>`;
   }
+  if (c.proofType === "challenge") return ""; // the response is its post (shareHTML links to it)
   return `<details class="log__text"><summary>Read it</summary><pre>${esc(c.proof)}</pre></details>`;
 }
 
 // Whether a check-in is in its community: a link once posted, else a button to post it
 // (for check-ins logged before sharing existed, or when posting failed).
 function shareHTML(c) {
-  const s = communityFor(c.habit);
+  const s = c.proofType === "challenge" ? SKILLS.find((x) => x.id === c.details.skill) : communityFor(c.habit);
   if (c.postId) {
     // Where it went: the community if public, plus any groups.
     const groups = (c.postGroups || []).join(", ");
@@ -244,11 +254,11 @@ function shareHTML(c) {
       : groups ? `Posted to ${groups} (unlisted)` : "Posted as unlisted (link only)";
     return `<p class="log__share muted">${check} <a href="communities.html#post=${c.postId}">${esc(label)}</a></p>`;
   }
-  return s ? `<button type="button" class="link-btn log__share" data-action="share" data-id="${c.id}">Post to ${esc(s.name)}</button>` : "";
+  return s && c.proofType !== "challenge" ? `<button type="button" class="link-btn log__share" data-action="share" data-id="${c.id}">Post to ${esc(s.name)}</button>` : "";
 }
 
 function logItem(c) {
-  const h = habitById(c.habit);
+  const h = c.habit === "challenge" ? challengeHabit(c) : habitById(c.habit);
   if (!h) return "";
   // Optional free-text details that the one-line summary leaves out.
   const extra = h.fields.filter((f) => f.type === "text" && !f.required && c.details[f.key])
@@ -258,7 +268,7 @@ function logItem(c) {
       <span class="habit-icon habit-icon--sm">${h.icon}</span>
       <div class="log__body">
         <p class="log__head"><b>${h.name}</b><span class="muted">${fmtDay(c.day)}</span></p>
-        <p class="log__summary">${esc(h.summary(c.details))}</p>
+        <p class="log__summary">${esc(summaryOf(h, c))}</p>
         ${extra ? `<p class="log__extra">${extra}</p>` : ""}
         ${proofHTML(c)}
         ${c.reflection ? `<p class="log__reflection">${esc(c.reflection)}</p>` : ""}

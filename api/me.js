@@ -210,10 +210,18 @@ async function addCheckin(user, body) {
 }
 
 async function deleteCheckin(user, id) {
+  // Deleting the check-in deletes its post too. A daily challenge response has its own files.
+  const { rows: media } = await pool.query(
+    `select pm.storage, pm.ref, pm.original_storage, pm.original_ref from community_post_media pm
+     join community_post p on p.id = pm.post_id where p.checkin_id = $1 and p.user_id = $2`, [id, user.id]);
   const { rows } = await pool.query(
     `delete from habit_checkin where id = $1 and user_id = $2
      returning proof_type, proof, proof_storage, proof_original, proof_original_storage`, [id, user.id]);
   if (!rows[0]) throw new HttpError(404, "Not found.");
+  for (const f of media) {
+    await storage.remove(f.storage, [f.ref]).catch((e) => console.error("storage remove:", e.message));
+    if (f.original_ref) await storage.remove(f.original_storage, [f.original_ref]).catch((e) => console.error("storage remove:", e.message));
+  }
   const r = rows[0];
   if (r.proof_type === "photo") {
     await storage.remove(r.proof_storage, [r.proof]).catch((e) => console.error("storage remove:", e.message));

@@ -11,8 +11,10 @@ Most files open with a comment explaining their routes, rules and flow; read it 
 
 ## Running
 
+- First time: `npm install`, fill in `.env.local`, then `npm run migrate`.
 - `vercel dev` from the repo root. (`python3 -m http.server` serves the static pages, but login and app pages need the API.)
-- Env vars are documented in `.env.example` and go in `.env.local`. `vercel dev` only reads `.env`, so `.env` is a symlink to it.
+- Env vars are documented in `.env.example` and go in `.env.local`. (Two optional ones are only documented in code: `LANGUAGE_DEMO_EMAILS` in `lib/admin.js`, `PREVIEW_BASE_URL` in `lib/db.js`.) `vercel dev` only reads `.env`, so `.env` is a symlink to it. Two optional ones are only in the code: `LANGUAGE_DEMO_EMAILS` (`lib/admin.js`) and `PREVIEW_BASE_URL` (`lib/db.js`).
+- With no tests, `node --check <file>` catches syntax errors; check behavior in the browser.
 - `npm run migrate` creates or updates the tables: Better Auth's, then `lib/schema.sql`.
 - File storage: `npm run storage:setup` creates and tests the bucket; `npm run storage:migrate -- --dry-run` counts photos left to move.
 - Phone reminders locally: `PHONE_PROVIDER=log` prints messages (verification code `000000`), and `npm run reminders:dev` ticks every minute. Fake a reply with `curl -X POST localhost:3000/api/inbound -H 'x-dev-inbound: 1' -d '{"from":"+1555…","text":"status"}'`.
@@ -28,18 +30,21 @@ Most files open with a comment explaining their routes, rules and flow; read it 
 
 ## How it fits together
 
-- **API requests**: `vercel.json` rewrites `/api/<name>/<path>` to the single function `api/<name>.js`, which routes on `__path`. Wrap routers in `handler` from `lib/http.js` and throw `HttpError` / `bad()`; the client shows the `message`. A new top-level API needs its own rewrite.
-- **Sign-in**: `index.html` dialog → `auth-client.js` → `api/auth.js` (Better Auth, configured in `lib/auth.js`) → httpOnly cookie. On app pages, `auth-guard.js` checks the session, sends users without `onboardedAt` to `onboarding.html`, sets `window.currentUser` and fills in the nav. Extra session fields (`isAdmin`, `languageDemo`) come from `customSession` in `lib/auth.js`.
+- **API requests**: `vercel.json` rewrites `/api/<name>/<path>` to the single function `api/<name>.js`, which routes on `__path`. Wrap routers in `handler` from `lib/http.js` and throw `HttpError` / `bad()`; the client shows the `message`. A new top-level API with sub-paths needs its own rewrite. Groups and invites have no function of their own: `api/communities.js` routes them to `lib/groups.js`. `api/inbound.js` and `api/reminders.js` are called by outside services, not the browser, so they skip `handler` and check a signature or secret instead.
+- **Sign-in**: `index.html` dialog → `auth-client.js` → `api/auth.js` (Better Auth, configured in `lib/auth.js`) → httpOnly cookie. On app pages, `auth-guard.js` checks the session, sends users without `onboardedAt` to `onboarding.html`, sets `window.currentUser` and fills in the nav. Extra session fields (`isAdmin`, `adminNeeds2fa`, `languageDemo`) come from `customSession` in `lib/auth.js`.
 - **Core data flow**: onboarding saves one `habit_commitment` per habit → Today logs a `habit_checkin` with proof (`api/me.js`) → sharing it creates a `community_post` (`api/communities.js`), which is deleted with the check-in. `lib/reminders.js` reads the commitments to decide who to nudge, and `lib/bot.js` sends the messages and handles replies.
-- **Communities page**: `communities.js` routes by URL hash and calls into `groups.js` for group and invite pages.
+- **Communities page**: `communities.js` routes by URL hash and calls into `groups.js` for group and invite pages and `challenge.js` for daily challenges.
+- **Daily challenges**: admins write one with timed sections → members run it at `#challenge=<skill>` (progress is kept in localStorage) → submitting creates a `community_post` (`challenge`, `challenge_day`) and a `habit_checkin` (`proof_type` `challenge`) together. The check-in's `habit` is `challenge` when it matches no commitment, so don't assume every check-in's habit is in `HABITS`.
 
 ## Conventions
 
 - **Colors**: every color is a token in `stream-platform/palette.css`, loaded first on every page. No literal colors in other CSS or JS; add a token. Per-item colors are set inline as `--hue:N`. The palette chooser (Alt+P) only appears on localhost.
-- **Cache busting**: pages load scripts and styles as `file.js?v=N`. When you change one, bump `N` on every page that loads it.
+- **Cache busting**: pages load scripts and styles as `file.js?v=N`. When you change one, set the same new `N` on every page that loads it. Find them with `grep -n 'styles.css?v=' *.html stream-platform/*.html`; the landing pages load `styles.css`, `palette.css` and others from `stream-platform/` too.
 - **Escaping**: pages render with template literals into `innerHTML`, so wrap all user text in `esc()`.
-- **Script globals**: scripts share one global scope. `habits.js` and `communities.js` both declare `esc`, so never load them on the same page. `skills.js` must not declare `$`. `audience.js` declares only `Audience`. `groups.js` loads before `communities.js`.
+- **Script globals**: scripts share one global scope. `habits.js`, `communities.js`, `settings.js` and `language.js` each declare `esc`, so never load two of them on the same page. `skills.js` must not declare `$`. `audience.js` declares only `Audience`. `groups.js` and `challenge.js` load before `communities.js`.
+- **Dates**: a habit day is the user's local calendar date, not UTC. `lib/db.js` returns `DATE` columns as `"YYYY-MM-DD"` strings; don't turn them into JS `Date`s, which can shift the day.
 - **No fake data**: no demo users, posts, counts or votes. `LIVE_STREAMS` stays empty until streaming has a backend.
+- **Dates**: days are plain `YYYY-MM-DD` strings in the user's time zone, and `lib/db.js` returns `DATE` columns that way. Don't convert them through `Date` at local midnight, which shifts the day.
 - **Schema**: `lib/schema.sql` is re-run in full on every migrate, so each statement must be safe to repeat (`add column if not exists`).
 - **New app page**: load `auth-guard.js` first in `<head>`. It's a client-side gate only; protect real data in the API (`requireUser` in `lib/http.js`).
 - **New landing page**: copy `growth.html` and add its tab to the nav on all four pages. The `.lfoot` footer is copied into all six public pages (those plus `privacy.html` and `terms.html`); change them together.
@@ -63,6 +68,6 @@ Most files open with a comment explaining their routes, rules and flow; read it 
 - **Post visibility**: `visibleSql` in `api/communities.js` is the one check; likes, comments and photos must go through it. Showcases, counts and leaderboards use public posts only.
 - **Groups**: invite-only groups must 404 for outsiders. Refer to members by `group_member.id`, never account ids.
 - **Strava**: its API agreement limits showing a user's data to others, so return `community_post.strava` only to the post's author.
-- **Uploads**: Vercel caps request bodies at 4.5 MB, so photos are downscaled in the browser and clean originals of watermarked photos upload one per request. Only the author may fetch originals. Videos aren't stored.
+- **Uploads**: Vercel caps request bodies at 4.5 MB, so photos are downscaled in the browser and clean originals of watermarked photos upload one per request. Only the author may fetch originals. Videos (daily challenges only, 50 MB) go from the browser straight to Supabase by signed URL and need `npm run storage:setup` re-run on buckets made before videos; without Supabase, `storage.acceptsVideo()` is false and the UI offers photos only. Voice recordings (`challengeAudio` in `SKILLS`) are capped at 3 MB so they fit through the API, and work with any storage provider.
 - **2FA** is optional for members but required for admins (`ADMIN_EMAILS`, `lib/admin.js`). The "View as" switch only changes the UI; the admin API checks rights itself.
 - **Language demo** (`language.html`, script in `spanish_practice.md`) is limited to `LANGUAGE_DEMO_EMAILS`; the API returns 404 to everyone else.

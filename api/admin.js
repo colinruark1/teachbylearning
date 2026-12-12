@@ -5,7 +5,7 @@
 //   POST /api/admin/text       { userId, message } → messages a user's verified phone (lib/messaging)
 //   POST /api/admin/email      { userId, subject, message } → emails a user (lib/messaging)
 //   GET    /api/admin/challenges             daily challenges from yesterday on (lib/challenges.js)
-//   POST   /api/admin/challenges             { skill, day, title, body } → add or replace that day's challenge
+//   POST   /api/admin/challenges             { skill, day, title, body, steps: [{ text, minutes }] } → add or replace that day's challenge
 //   DELETE /api/admin/challenges/:skill/:day
 import { HttpError, bad, json, str, requireUser, readBody, handler } from "../lib/http.js";
 import { pool, baseURL } from "../lib/db.js";
@@ -55,7 +55,8 @@ async function schemaCheck() {
     `select t, to_regclass(t) is not null as present from unnest($1::text[]) as t`, [tables]);
   const cols = [["user", "onboardedAt"], ["habit_checkin", "proof_storage"], ["habit_checkin", "proof_transcript"], ["habit_commitment", "community"], ["phone_link", "last_inbound_at"],
     ["community_post", "visibility"], ["community_post", "title"], ["community_post", "strava"],
-    ["habit_checkin", "proof_original"], ["community_post_media", "original_ref"]];
+    ["habit_checkin", "proof_original"], ["community_post_media", "original_ref"],
+    ["daily_challenge", "steps"], ["community_post", "challenge"], ["community_post_media", "kind"]];
   const { rows: found } = await pool.query(
     `select table_name || '.' || column_name as c from information_schema.columns
      where (table_name, column_name) in (select * from unnest($1::text[], $2::text[]))`,
@@ -154,7 +155,7 @@ const KNOWN_GAPS = [
   { id: "learn", name: "Community joins & requests", status: "warn",
     detail: "Posts, discussions, groups, likes and comments are on the server (api/communities.js, lib/groups.js). Joining a community and community requests still live in each visitor's browser (localStorage), and posts saved by older versions stay in the browser that wrote them." },
   { id: "videos", name: "Video uploads", status: "missing",
-    detail: "Posts take photos only: there's no video storage yet, so the Communities composer turns videos away." },
+    detail: "Daily challenges take videos once Supabase storage is set up. The Communities composer still takes photos only." },
 ];
 
 // Active provider's own checks, plus photos still held by an older provider.

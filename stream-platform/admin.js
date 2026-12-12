@@ -168,7 +168,7 @@ function renderUsers() {
 
 const CHALLENGE_SKILLS = SKILLS.filter((s) => s.challenges);
 const challenges = new Map();       // "skill|day" → the saved challenge
-const challengeDrafts = new Map();  // "skill|day" → { title, body } typed but not saved
+const challengeDrafts = new Map();  // "skill|day" → { title, body, steps } typed but not saved
 let challengeDay = localDate();
 const challengeKey = (skill, day = challengeDay) => `${skill}|${day}`;
 
@@ -192,10 +192,24 @@ function renderChallengeWeek() {
 
 const challengeStatus = (key) => challengeDrafts.has(key) ? "Unsaved changes" : challenges.has(key) ? "Saved" : "Not set";
 
+// A challenge's timed sections: what to do, and for how long. Members get one timer per section.
+const stepRow = (s = { text: "", minutes: 10 }) => `<li class="challenge-step">
+  <textarea class="field" data-step-text rows="1" maxlength="500" placeholder="What to do" aria-label="Section">${esc(s.text)}</textarea>
+  <label><input class="field" data-step-min type="number" inputmode="numeric" min="1" max="180" value="${esc(s.minutes)}" aria-label="Minutes" /> min</label>
+  <button type="button" class="icon-btn" data-step-remove aria-label="Remove this section">×</button>
+</li>`;
+const readChallenge = (form) => ({
+  title: form.title.value, body: form.body.value,
+  steps: [...form.querySelectorAll(".challenge-step")].map((li) => ({
+    text: $("[data-step-text]", li).value, minutes: Number($("[data-step-min]", li).value),
+  })),
+});
+
 function challengeForm(s) {
   const key = challengeKey(s.id);
   const saved = challenges.get(key);
-  const v = challengeDrafts.get(key) || saved || { title: "", body: "" };
+  const v = challengeDrafts.get(key) || saved || { title: "", body: "", steps: [] };
+  const steps = v.steps.length ? v.steps : [undefined];
   return `<form class="challenge-form" data-skill="${s.id}" data-day="${challengeDay}">
     <div class="challenge-form__head">
       <h3 class="mini-habit" style="--hue:${s.hue}">${s.icon}<span>${esc(s.name)}</span></h3>
@@ -205,6 +219,9 @@ function challengeForm(s) {
       <input class="field" name="title" maxlength="140" required value="${esc(v.title)}" /></label>
     <label class="challenge-form__field"><span class="ob-label">Details (optional)</span>
       <textarea class="field" name="body" rows="4" maxlength="2000">${esc(v.body)}</textarea></label>
+    <div class="challenge-form__field"><span class="ob-label">Timed sections</span>
+      <ol class="challenge-steps">${steps.map((x) => stepRow(x)).join("")}</ol>
+      <button type="button" class="link-btn challenge-steps__add" data-step-add>+ Add a section</button></div>
     <div class="challenge-form__bar">
       ${saved ? `<button type="button" class="btn btn--secondary" data-remove>Remove</button>` : ""}
       <button type="submit" class="btn btn--primary">${saved ? "Save changes" : "Add challenge"}</button>
@@ -250,11 +267,24 @@ $("#challengeWeek").addEventListener("click", (e) => {
   $(`#challengeWeek [data-day="${day}"]`)?.focus();
 });
 
-$("#challengeForms").addEventListener("input", (e) => {
-  const form = e.target.closest(".challenge-form");
+function challengeEdited(form) {
   const key = challengeKey(form.dataset.skill, form.dataset.day);
-  challengeDrafts.set(key, { title: form.title.value, body: form.body.value });
+  challengeDrafts.set(key, readChallenge(form));
   $("[data-status]", form).textContent = challengeStatus(key);
+}
+$("#challengeForms").addEventListener("input", (e) => challengeEdited(e.target.closest(".challenge-form")));
+$("#challengeForms").addEventListener("click", (e) => {
+  const form = e.target.closest(".challenge-form");
+  const list = form && $(".challenge-steps", form);
+  if (e.target.closest("[data-step-add]")) {
+    if (list.children.length >= 8) return toast("A challenge can have up to 8 sections.");
+    list.insertAdjacentHTML("beforeend", stepRow());
+    $("[data-step-text]", list.lastElementChild).focus();
+  } else if (e.target.closest("[data-step-remove]")) {
+    e.target.closest(".challenge-step").remove();
+    if (!list.children.length) list.insertAdjacentHTML("beforeend", stepRow());
+  } else return;
+  challengeEdited(form);
 });
 
 $("#challengeForms").addEventListener("submit", async (e) => {
@@ -262,14 +292,14 @@ $("#challengeForms").addEventListener("submit", async (e) => {
   const form = e.target;
   const { skill, day } = form.dataset;
   const key = challengeKey(skill, day);
-  const sent = { title: form.title.value, body: form.body.value };
+  const sent = readChallenge(form);
   const btn = $("[type=submit]", form);
   btn.disabled = true;
   try {
     challenges.set(key, await adminApi("challenges", { method: "POST", body: { skill, day, ...sent } }));
     // Keep anything typed while it was saving.
     const draft = challengeDrafts.get(key);
-    if (draft && draft.title === sent.title && draft.body === sent.body) challengeDrafts.delete(key);
+    if (draft && JSON.stringify(draft) === JSON.stringify(sent)) challengeDrafts.delete(key);
     refreshChallenge(skill, day);
     toast("Challenge saved.");
   } catch (ex) {

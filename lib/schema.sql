@@ -25,7 +25,7 @@ create table if not exists habit_checkin (
   user_id     text not null references "user"(id) on delete cascade,
   habit       text not null,
   day         date not null,                       -- the user's local date
-  proof_type  text not null,                       -- photo | link | text
+  proof_type  text not null,                       -- photo | link | text | challenge (see community_post.challenge)
   proof       text not null,                       -- JPEG data URL, URL, or text
   details     jsonb not null default '{}',         -- habit-specific: book title, problem, …
   reflection  text not null default '',
@@ -238,3 +238,22 @@ create table if not exists daily_challenge (
   updated_at  timestamptz not null default now(),
   primary key (skill, day)
 );
+-- The challenge's timed sections, in order: [{ "text": "…", "minutes": 10 }]. Empty on challenges
+-- written before sections existed; those run as one 10-minute section (lib/challenges.js).
+alter table daily_challenge add column if not exists steps jsonb not null default '[]';
+
+-- Daily challenge responses are community posts with these two set. `challenge` holds the title as
+-- it was that day and the member's notes: { title, before, questions: [], ideas: [], shareNotes, audioSec }.
+-- Notes go only to the author when shareNotes is false. Each response also adds a check-in
+-- (habit credit) with proof_type 'challenge': its habit is the commitment it counts toward, or
+-- 'challenge' when it only counts toward the streak.
+alter table community_post add column if not exists challenge_day date;
+alter table community_post add column if not exists challenge jsonb;
+create unique index if not exists community_post_challenge
+  on community_post (user_id, skill, challenge_day) where challenge_day is not null;
+
+-- photo | video | audio. Audio is a voice recording, sent through our API like photos. Videos
+-- (audio and video: challenge responses only) are uploaded by the browser straight to file
+-- storage; a file belongs to one post.
+alter table community_post_media add column if not exists kind text not null default 'photo';
+create unique index if not exists community_post_media_video on community_post_media (ref) where kind = 'video';

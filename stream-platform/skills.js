@@ -8,6 +8,7 @@ const ico = (paths) =>
 
 // defaultTab: which tab a skill opens on — "progress" (feed of posts) or "forum" (discussions).
 // strava: lets members attach Strava activities to progress posts.
+// watermark: offers to watermark photos on progress posts (Watermark in media.js).
 const SKILLS = [
   {
     id: "writing", name: "Writing", hue: 25, defaultTab: "progress",
@@ -16,7 +17,7 @@ const SKILLS = [
     icon: ico('<path d="M3.5 16.5l1-4L13 4a2 2 0 0 1 3 3l-8.5 8.5z"/><path d="M11.5 5.5l3 3"/>'),
   },
   {
-    id: "art", name: "Drawing / Art", hue: 175, defaultTab: "progress",
+    id: "art", name: "Drawing / Art", hue: 175, defaultTab: "progress", watermark: true,
     blurb: "Sketching, painting, digital art",
     subs: ["Sketching", "Painting", "Digital Art"],
     icon: ico('<path d="M10 2.5a7.5 7.5 0 0 0 0 15c1 0 1.5-.7 1.5-1.4 0-1-.8-1.2-.8-2.1 0-.9.7-1.3 1.6-1.3H14a3.5 3.5 0 0 0 3.5-3.5C17.5 5.6 14.1 2.5 10 2.5z"/><circle cx="6" cy="9" r="1"/><circle cx="8.5" cy="5.8" r="1"/><circle cx="12.5" cy="6" r="1"/>'),

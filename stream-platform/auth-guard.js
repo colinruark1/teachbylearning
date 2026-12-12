@@ -25,12 +25,14 @@
     .then((r) => (r.ok ? r.json() : null))
     .then((session) => {
       const user = session?.user;
-      // A session without 2FA means sign-up was abandoned before enrolling an authenticator.
-      if (!user || !user.twoFactorEnabled) return toLogin();
+      if (!user) return toLogin();
 
       const admin = Boolean(user.isAdmin);
       const view = admin ? getView() : "user";
       if (onPage("admin.html") && view !== "admin") return location.replace("/stream-platform/today.html");
+      // The Learn a Language demo is only for demo accounts (lib/admin.js canSeeLanguageDemo).
+      // Its script comes from /api/me/demo/spanish, which checks the same thing on the server.
+      if (onPage("language.html") && !user.languageDemo) return location.replace("/stream-platform/today.html");
 
       // New accounts pick their habits and commitments before seeing the app
       // (admins can still reach the dashboard without doing so).
@@ -44,17 +46,26 @@
         if (right) {
           // Swap the nav's Log In / Sign Up buttons for the user's name and a Log out button.
           right.querySelectorAll('a[href*="#login"], a[href*="#signup"]').forEach((a) => a.remove());
-          const name = document.createElement("span");
+          // The name links to Settings (account details, two-factor authentication).
+          const name = document.createElement("a");
           name.className = "topnav__user";
-          name.textContent = user.name || user.email;
+          name.href = "settings.html";
+          name.title = "Settings";
+          // Phones show just the initial (styles.css), so the label carries the name.
+          const label = user.name || user.email;
+          name.setAttribute("aria-label", `${label} (Settings)`);
+          const initial = document.createElement("span");
+          initial.className = "topnav__initial";
+          initial.setAttribute("aria-hidden", "true");
+          initial.textContent = label.trim().charAt(0).toUpperCase() || "?";
+          const text = document.createElement("span");
+          text.className = "topnav__name";
+          text.textContent = label;
+          name.append(initial, text);
           const out = document.createElement("button");
           out.className = "btn btn--secondary";
           out.textContent = "Log out";
-          out.addEventListener("click", () =>
-            fetch("/api/auth/sign-out", {
-              method: "POST", credentials: "same-origin",
-              headers: { "content-type": "application/json" }, body: "{}",
-            }).finally(() => location.replace("/")));
+          out.dataset.logout = "";
           right.prepend(name, out);
 
           if (admin) {
@@ -76,7 +87,21 @@
           }
         }
 
+        // Log out buttons: the nav's (hidden on phones) and the one on Settings.
+        document.querySelectorAll("[data-logout]").forEach((btn) => btn.addEventListener("click", () =>
+          fetch("/api/auth/sign-out", {
+            method: "POST", credentials: "same-origin",
+            headers: { "content-type": "application/json" }, body: "{}",
+          }).finally(() => location.replace("/"))));
+
         const links = document.querySelector(".topnav__links");
+        if (user.languageDemo && links && !links.querySelector('a[href="language.html"]')) {
+          const a = document.createElement("a");
+          a.href = "language.html";
+          a.className = `topnav__link${onPage("language.html") ? " is-active" : ""}`;
+          a.textContent = "Learn a Language";
+          links.append(a);
+        }
         if (admin && view === "admin" && links) {
           const a = document.createElement("a");
           a.href = "admin.html";

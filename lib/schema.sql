@@ -5,7 +5,7 @@
 create table if not exists habit_commitment (
   id                bigserial primary key,
   user_id           text not null references "user"(id) on delete cascade,
-  habit             text not null,                 -- gym | poetry | reading | leetcode
+  habit             text not null,                 -- gym | poetry | art | reading | leetcode
   statement         text not null,                 -- the user's own words
   days              smallint[] not null,           -- 0 = Sunday … 6 = Saturday
   time_local        time not null,                 -- when they committed to start
@@ -38,6 +38,11 @@ alter table habit_checkin add column if not exists proof_storage text;
 -- Handwriting transcribed in the browser from a photo proof (stream-platform/ocr.js).
 -- Null = not attempted; '' = the photo had no clearly defined lines ("No strong OCR").
 alter table habit_checkin add column if not exists proof_transcript text;
+-- The clean original of a watermarked proof photo (stream-platform/media.js Watermark), kept so
+-- the watermark can be undone or redone. Same storage scheme as proof/proof_storage. Only the
+-- owner can fetch it. Null when the photo wasn't watermarked.
+alter table habit_checkin add column if not exists proof_original text;
+alter table habit_checkin add column if not exists proof_original_storage text;
 -- Community (a SKILLS id in stream-platform/skills.js) the user shares check-ins to.
 -- 'none' = keep private; null = never chosen, so the habit's default community applies.
 alter table habit_commitment add column if not exists community text;
@@ -96,6 +101,10 @@ create table if not exists community_post_media (
   ref         text not null,
   primary key (post_id, position)
 );
+-- The clean original of a watermarked photo, for undoing or redoing the watermark. Only the
+-- post's author can fetch it. Null when the photo wasn't watermarked (or its upload failed).
+alter table community_post_media add column if not exists original_storage text;
+alter table community_post_media add column if not exists original_ref text;
 
 -- Community membership: who has joined which community (skill). Joining doesn't change what
 -- anyone can see (public posts reach every signed-in member either way); it marks the

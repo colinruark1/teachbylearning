@@ -35,4 +35,7 @@ const Auth = {
   enable2fa: (password) => authCall("/two-factor/enable", { password }),
   verifyTotp: (code, trustDevice = false) => authCall("/two-factor/verify-totp", { code, trustDevice }),
   verifyBackupCode: (code, trustDevice = false) => authCall("/two-factor/verify-backup-code", { code, trustDevice }),
+  disable2fa: (password) => authCall("/two-factor/disable", { password }),
+  // Replaces the backup codes. Returns { backupCodes }.
+  newBackupCodes: (password) => authCall("/two-factor/generate-backup-codes", { password }),
 };

@@ -10,6 +10,7 @@ import { phone, email, CannotDeliver } from "../lib/messaging/index.js";
 import { deliver, windowOpen } from "../lib/bot.js";
 import { heartbeats } from "../lib/heartbeat.js";
 import { storage } from "../lib/storage/index.js";
+import { KINDS } from "../lib/storage/kinds.js";
 import * as strava from "../lib/strava.js";
 
 /* ---------- Users ---------- */
@@ -49,7 +50,8 @@ async function schemaCheck() {
   const { rows } = await pool.query(
     `select t, to_regclass(t) is not null as present from unnest($1::text[]) as t`, [tables]);
   const cols = [["user", "onboardedAt"], ["habit_checkin", "proof_storage"], ["habit_checkin", "proof_transcript"], ["habit_commitment", "community"], ["phone_link", "last_inbound_at"],
-    ["community_post", "visibility"], ["community_post", "title"], ["community_post", "strava"]];
+    ["community_post", "visibility"], ["community_post", "title"], ["community_post", "strava"],
+    ["habit_checkin", "proof_original"], ["community_post_media", "original_ref"]];
   const { rows: found } = await pool.query(
     `select table_name || '.' || column_name as c from information_schema.columns
      where (table_name, column_name) in (select * from unnest($1::text[], $2::text[]))`,
@@ -73,7 +75,7 @@ function authCheck() {
   if (!baseURL) problems.push("BETTER_AUTH_URL is not set");
   else if (prod && !baseURL.startsWith("https://")) problems.push(`BETTER_AUTH_URL is ${baseURL} (should be https in production)`);
   return {
-    id: "auth", name: "Sign-in (Better Auth + 2FA)",
+    id: "auth", name: "Sign-in (Better Auth, optional 2FA)",
     status: problems.length ? "warn" : "ok",
     detail: problems.length ? problems.join("; ") + "." : `Sessions and 2FA working at ${baseURL}.`,
     fix: problems.length ? "Set the variables in Vercel → Settings → Environment Variables (see .env.example)." : undefined,
@@ -154,9 +156,12 @@ const KNOWN_GAPS = [
 // Active provider's own checks, plus photos still held by an older provider.
 async function storageChecks() {
   const checks = await storage.health();
-  const { rows: [{ n }] } = await pool.query(
-    `select count(*)::int as n from habit_checkin
-     where proof_type = 'photo' and coalesce(proof_storage, 'postgres') <> $1`, [storage.id]);
+  // Every kind of stored photo (lib/storage/kinds.js): proofs, post photos and clean originals.
+  let n = 0;
+  for (const k of KINDS) {
+    const { rows: [r] } = await pool.query(`select count(*)::int as n from ${k.table} where ${k.pending}`, [storage.id]);
+    n += r.n;
+  }
   if (n && storage.id !== "postgres") {
     checks.push({ id: "storage_migrate", name: "Photos to migrate", status: "warn",
       detail: `${n} older photo(s) are still stored outside ${storage.label}. They still display fine.`,

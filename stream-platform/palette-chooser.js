@@ -83,6 +83,11 @@
     .pc-actions button:hover { background: var(--bg-active); }
     .pc-note { margin: 8px 0 0; }
     @media print { .pc-toggle, .pc-panel { display: none; } }
+    /* Phones: stay clear of the app's bottom tab bar (styles.css). */
+    @media (max-width: 600px) {
+      body:has(.topnav__links) .pc-toggle { bottom: calc(var(--tabbar-h, 56px) + env(safe-area-inset-bottom) + 12px); }
+      body:has(.topnav__links) .pc-panel { bottom: calc(var(--tabbar-h, 56px) + env(safe-area-inset-bottom) + 54px); }
+    }
   `;
 
   // The :root block for the active palette, ready to paste into palette.css.

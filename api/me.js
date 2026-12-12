@@ -2,13 +2,16 @@
 //
 //   GET    /api/me/state            commitments, recent check-ins, streak days, text-reminder status
 //   POST   /api/me/onboarding       save chosen habits + commitments; marks onboarding done
-//   POST   /api/me/checkins         log a session: proof (photos may carry a transcript), details, reflection
+//   POST   /api/me/checkins         log a session: proof (photos may carry a transcript, and a watermarked
+//                                   photo its clean `original`), details, reflection
 //   DELETE /api/me/checkins/:id
 //   GET    /api/me/proof/:id        a check-in's photo (image/jpeg)
+//   GET    /api/me/proof/:id/original   the clean original of a watermarked proof photo
 //   GET    /api/me/phone            phone reminder status (see phoneStatus)
 //   POST   /api/me/phone            { phone } → sends a verification code (via lib/messaging)
 //   POST   /api/me/phone/verify     { code } → turns phone reminders on
 //   DELETE /api/me/phone            turn phone reminders off
+//   GET    /api/me/demo/spanish     the Learn a Language demo script (lib/language-demo.js); demo accounts only
 import { HttpError, bad, json, str, requireUser, readBody, handler, fileResponse, jpegFromDataUrl } from "../lib/http.js";
 import { randomUUID } from "node:crypto";
 import { pool } from "../lib/db.js";
@@ -17,6 +20,8 @@ import { isHabit, isTimeZone } from "../lib/habits.js";
 import { isCommunity } from "../lib/communities.js";
 import { phone as channel, toE164 } from "../lib/messaging/index.js";
 import { startVerification, confirmVerification, windowOpen } from "../lib/bot.js";
+import { canSeeLanguageDemo } from "../lib/admin.js";
+import { spanishScript } from "../lib/language-demo.js";
 
 /* ---------- State ---------- */
 
@@ -138,7 +143,9 @@ function parseProof(p) {
     const bytes = jpegFromDataUrl(p.data, "Attach a photo as proof.");
     // Transcribed in the browser (stream-platform/ocr.js): text, '' for "No strong OCR", or null.
     const transcript = typeof p.transcript === "string" ? p.transcript.trim().slice(0, 4000) : null;
-    return { type, bytes, transcript };
+    // A watermarked photo also brings its clean original (kept privately, for undo/rollback).
+    const original = p.original ? jpegFromDataUrl(p.original, "Attach a photo as proof.") : null;
+    return { type, bytes, transcript, original };
   }
   if (type === "link") {
     let url;
@@ -177,21 +184,27 @@ async function addCheckin(user, body) {
 
   // Photos go to file storage first; the row records where (proof_storage) and the file's ref.
   // If the storage service is down, put() falls back to Postgres and says so in `provider`.
-  let value = proof.value, storedIn = null;
-  if (proof.type === "photo") {
-    ({ provider: storedIn, ref: value } = await storage.put(`proof/${user.id}/${randomUUID()}.jpg`, proof.bytes, "image/jpeg"));
-  }
+  let value = proof.value, storedIn = null, original = null;
   try {
+    if (proof.type === "photo") {
+      ({ provider: storedIn, ref: value } = await storage.put(`proof/${user.id}/${randomUUID()}.jpg`, proof.bytes, "image/jpeg"));
+      if (proof.original) original = await storage.put(`original/${user.id}/${randomUUID()}.jpg`, proof.original, "image/jpeg");
+    }
     const { rows } = await pool.query(
-      `insert into habit_checkin (user_id, habit, day, proof_type, proof, proof_storage, proof_transcript, details, reflection)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `insert into habit_checkin (user_id, habit, day, proof_type, proof, proof_storage, proof_original, proof_original_storage,
+                                  proof_transcript, details, reflection)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        returning id, habit, day, proof_type as "proofType",
                  case when proof_type = 'photo' then null else proof end as proof,
-                 proof_transcript as transcript, details, reflection, created_at as "createdAt"`,
-      [user.id, body.habit, day, proof.type, value, storedIn, proof.transcript ?? null, details, reflection]);
+                 proof_transcript as transcript, details, reflection, created_at as "createdAt",
+                 proof_original is not null as "hasOriginal"`,
+      [user.id, body.habit, day, proof.type, value, storedIn, original?.ref ?? null, original?.provider ?? null,
+        proof.transcript ?? null, details, reflection]);
     return rows[0];
   } catch (e) {
-    if (storedIn) await storage.remove(storedIn, [value]).catch(() => {}); // don't leave an orphaned file
+    // Don't leave orphaned files.
+    if (storedIn) await storage.remove(storedIn, [value]).catch(() => {});
+    if (original) await storage.remove(original.provider, [original.ref]).catch(() => {});
     throw e;
   }
 }
@@ -199,11 +212,14 @@ async function addCheckin(user, body) {
 async function deleteCheckin(user, id) {
   const { rows } = await pool.query(
     `delete from habit_checkin where id = $1 and user_id = $2
-     returning proof_type, proof, proof_storage`, [id, user.id]);
+     returning proof_type, proof, proof_storage, proof_original, proof_original_storage`, [id, user.id]);
   if (!rows[0]) throw new HttpError(404, "Not found.");
   const r = rows[0];
   if (r.proof_type === "photo") {
     await storage.remove(r.proof_storage, [r.proof]).catch((e) => console.error("storage remove:", e.message));
+  }
+  if (r.proof_original) {
+    await storage.remove(r.proof_original_storage, [r.proof_original]).catch((e) => console.error("storage remove:", e.message));
   }
   return { ok: true };
 }
@@ -216,6 +232,15 @@ async function proofImage(user, id) {
      where id = $1 and user_id = $2 and proof_type = 'photo'`, [id, user.id]);
   if (!rows[0]) throw new HttpError(404, "Not found.");
   return fileResponse(await storage.open(rows[0].proof_storage, rows[0].proof));
+}
+
+// The clean original of a watermarked proof photo: owner only, like the photo itself.
+async function proofOriginal(user, id) {
+  const { rows } = await pool.query(
+    `select proof_original, proof_original_storage from habit_checkin
+     where id = $1 and user_id = $2 and proof_original is not null`, [id, user.id]);
+  if (!rows[0]) throw new HttpError(404, "Not found.");
+  return fileResponse(await storage.open(rows[0].proof_original_storage, rows[0].proof_original));
 }
 
 /* ---------- Phone reminders ---------- */
@@ -261,10 +286,15 @@ async function route(request, path) {
   if (path === "checkins" && m === "POST") return json(await addCheckin(user, body), 201);
   if ((id = path.match(/^checkins\/(\d+)$/)?.[1]) && m === "DELETE") return json(await deleteCheckin(user, id));
   if ((id = path.match(/^proof\/(\d+)$/)?.[1]) && m === "GET") return proofImage(user, id);
+  if ((id = path.match(/^proof\/(\d+)\/original$/)?.[1]) && m === "GET") return proofOriginal(user, id);
   if (path === "phone" && m === "GET") return json(await phoneStatus(user.id));
   if (path === "phone" && m === "POST") return json(await addPhone(user, body));
   if (path === "phone" && m === "DELETE") return json(await removePhone(user));
   if (path === "phone/verify" && m === "POST") return json(await verifyPhone(user, body));
+  if (path === "demo/spanish" && m === "GET") {
+    if (!canSeeLanguageDemo(user)) throw new HttpError(404, "Not found.");
+    return json(await spanishScript());
+  }
   throw new HttpError(404, "Not found.");
 }
 

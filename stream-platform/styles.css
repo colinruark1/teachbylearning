@@ -1,6 +1,7 @@
 :root {
   /* Colors live in palette.css. */
   --nav-h: 50px;
+  --tabbar-h: 56px;     /* phones: the page links move to a tab bar at the bottom */
   --side-w: 240px;
   --side-w-collapsed: 50px;
   --radius: 4px;
@@ -73,7 +74,7 @@ h2, h3, p { margin: 0; }
 .topnav__left, .topnav__right { display: flex; align-items: center; gap: 8px; flex: 1; }
 .topnav__right { justify-content: flex-end; }
 .topnav__user { font-weight: 600; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 600px) { .topnav__user { display: none; } }
+.topnav__initial { display: none; } /* phones show this instead of the name (auth-guard.js) */
 
 /* Admin-only "View as Admin / User" switch (added by auth-guard.js) */
 .view-switch { display: inline-flex; padding: 2px; gap: 2px; background: var(--bg-hover); border-radius: 6px; }
@@ -1002,6 +1003,14 @@ body.side-collapsed #collapseBtn svg { transform: scaleX(-1); }
 }
 .toast.is-shown { opacity: 1; transform: translate(-50%, 0); }
 
+/* ---------- Watermark controls (Watermark in media.js) ---------- */
+.watermark { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.watermark__toggle { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
+.watermark__opts { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 0; }
+.watermark__opts[hidden] { display: none; }
+.watermark__opts input { flex: 1; min-width: 160px; }
+[data-proof-input] .watermark { margin-top: 10px; }
+
 /* ---------- Audience picker (audience.js) ---------- */
 .audience { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 0; border: 0; }
 .audience__legend { margin-bottom: 6px; padding: 0; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .02em; }
@@ -1153,7 +1162,7 @@ body.side-collapsed #collapseBtn svg { transform: scaleX(-1); }
 @media (max-width: 920px) {
   .sidenav { display: none; }
   .main { margin-left: 0; padding: 0 16px 32px; }
-  .topnav__links .topnav__link:first-child { display: none; }
+  .topnav__link[href="#"] { display: none; } /* placeholder links (Following) */
   .hero { height: 260px; }
   .hero__slide { width: 88%; }
   .hero__details { display: none; }
@@ -1162,7 +1171,24 @@ body.side-collapsed #collapseBtn svg { transform: scaleX(-1); }
 
 @media (max-width: 600px) {
   .topnav { gap: 8px; }
-  .topnav__links, .topnav__left > .icon-btn, .topnav .btn--secondary, .lnav .btn--secondary { display: none; }
+  .topnav__left > .icon-btn, .topnav .btn--secondary, .lnav .btn--secondary { display: none; }
+  /* The page links become a tab bar along the bottom of the screen. */
+  .topnav__links {
+    position: fixed; inset: auto 0 0 0; z-index: 100;
+    height: auto; padding-bottom: env(safe-area-inset-bottom);
+    background: var(--bg-alt);
+    box-shadow: 0 -1px 0 var(--border), 0 -1px 4px rgb(var(--shadow-rgb) / .08);
+  }
+  .topnav__link { flex: 1; justify-content: center; height: var(--tabbar-h); padding: 0 6px; font-size: 15px; line-height: 1.2; text-align: center; }
+  .topnav__link.is-active::after { top: 0; bottom: auto; height: 3px; }
+  body:has(.topnav__links) { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
+  body:has(.topnav__links) .toast { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px); }
+  /* Signed in: the name becomes an initial that still links to Settings (Log out is there). */
+  .topnav__user { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 14px; }
+  .topnav__name { display: none; }
+  .topnav__initial { display: inline; }
+  /* iOS Safari zooms the page into any field under 16px when it's tapped. */
+  input, select, textarea { font-size: 16px !important; }
   .topnav__left, .topnav__right { flex: 0 0 auto; }
   .search { flex: 1; }
   .hero { height: 200px; margin-top: 16px; }
@@ -1171,6 +1197,8 @@ body.side-collapsed #collapseBtn svg { transform: scaleX(-1); }
   .stream-grid { grid-template-columns: 1fr; }
   .category-grid { grid-template-columns: repeat(3, 1fr); }
   .skill-grid { grid-template-columns: repeat(2, 1fr); }
+  .skill-card__art { aspect-ratio: 16 / 9; }
+  .skill-card__art .ico { width: 36px; height: 36px; }
   .learn-hero { padding: 20px; margin-top: 16px; }
   .learn-hero__title { font-size: 22px; }
   .skill-head { flex-wrap: wrap; }

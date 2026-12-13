@@ -8,16 +8,19 @@ const ico = (paths) =>
 
 // defaultTab: which tab a skill opens on — "progress" (feed of posts) or "forum" (discussions).
 // strava: lets members attach Strava activities to progress posts.
+// challenges: has daily challenges, written by admins (mirrored in lib/challenges.js).
+// challengeMedia: the work is a photo or video, so challenges ask for an upload (challenge.js).
+// challengeAudio: members can record their voice during a challenge.
 // watermark: offers to watermark photos on progress posts (Watermark in media.js).
 const SKILLS = [
   {
-    id: "writing", name: "Writing", hue: 25, defaultTab: "progress",
+    id: "writing", name: "Writing", hue: 25, defaultTab: "progress", challenges: true,
     blurb: "Creative writing, professional writing, storytelling",
     subs: ["Creative Writing", "Professional Writing", "Storytelling"],
     icon: ico('<path d="M3.5 16.5l1-4L13 4a2 2 0 0 1 3 3l-8.5 8.5z"/><path d="M11.5 5.5l3 3"/>'),
   },
   {
-    id: "art", name: "Drawing / Art", hue: 175, defaultTab: "progress", watermark: true,
+    id: "art", name: "Drawing / Art", hue: 175, defaultTab: "progress", watermark: true, challenges: true, challengeMedia: true,
     blurb: "Sketching, painting, digital art",
     subs: ["Sketching", "Painting", "Digital Art"],
     icon: ico('<path d="M10 2.5a7.5 7.5 0 0 0 0 15c1 0 1.5-.7 1.5-1.4 0-1-.8-1.2-.8-2.1 0-.9.7-1.3 1.6-1.3H14a3.5 3.5 0 0 0 3.5-3.5C17.5 5.6 14.1 2.5 10 2.5z"/><circle cx="6" cy="9" r="1"/><circle cx="8.5" cy="5.8" r="1"/><circle cx="12.5" cy="6" r="1"/>'),
@@ -29,7 +32,7 @@ const SKILLS = [
     icon: ico('<path d="M3.5 9h13v5a3 3 0 0 1-3 3h-7a3 3 0 0 1-3-3z"/><path d="M1.5 9h17"/><path d="M7 6.5c0-1 1-1 1-2.5M10 6.5c0-1 1-1 1-2.5M13 6.5c0-1 1-1 1-2.5"/>'),
   },
   {
-    id: "speaking", name: "Public Speaking", hue: 215, defaultTab: "progress",
+    id: "speaking", name: "Public Speaking", hue: 215, defaultTab: "progress", challenges: true, challengeMedia: true, challengeAudio: true,
     blurb: "Presenting, speaking confidently",
     subs: ["Presenting", "Speaking Confidently"],
     icon: ico('<rect x="7" y="2" width="6" height="10" rx="3"/><path d="M4 9a6 6 0 0 0 12 0M10 15v3M7 18h6"/>'),

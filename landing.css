@@ -216,6 +216,38 @@
 .closer .btn { margin-top: 28px; }
 .closer__sign { margin-top: var(--rule); line-height: var(--rule); font-family: var(--hand); font-size: 24px; color: var(--pen); transform: rotate(-3deg); }
 
+/* ---------- Donate (donate.html; the forms are filled in by donate.js) ---------- */
+.math--give { gap: 40px 28px; }
+.math--give .math__card { scroll-margin-top: 90px; }
+.math--give .math__card:nth-child(3n+2) { transform: rotate(.6deg); }
+.math--give .math__card:nth-child(3n) { transform: rotate(-.4deg); }
+.math__card .give__for { color: var(--text); }
+.give { display: grid; gap: 10px; }
+.math__card .give { margin-top: auto; padding-top: 14px; }
+.give__presets, .give__row { display: flex; gap: 8px; }
+.give__preset {
+  flex: 1; height: 40px; font-family: var(--hand); font-size: 24px; font-weight: 700; line-height: 1;
+  background: var(--paper); border: 1.8px solid var(--input-border-hover);
+  border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px;
+}
+.give__preset:hover { border-color: var(--text); }
+.give__preset[aria-pressed="true"] { border-color: var(--pen); color: var(--pen); box-shadow: inset 0 0 0 1px var(--pen); }
+.give__amount {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px;
+  background: var(--paper); border: 1px solid var(--input-border-hover); border-radius: 6px; font-weight: 600;
+}
+.give__amount:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
+.give__amount input { width: 100%; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 16px; }
+.landing .give__submit { height: 44px; margin: 0; padding: 0 18px; }
+.give__submit:disabled { opacity: .6; cursor: progress; }
+.give .give__err { color: var(--bad); font-size: 14px; line-height: 1.4; }
+.give__err:empty { display: none; }
+.give__fine { margin-top: 48px; max-width: 74ch; color: var(--text-muted); font-size: 15px; line-height: var(--rule); }
+.give__fine a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.closer--give { scroll-margin-top: 60px; }
+.closer--give .give { max-width: 320px; margin: 28px auto 0; }
+.thanks { margin-bottom: var(--rule); color: var(--pen); font-family: var(--hand); font-size: 28px; font-weight: 600; line-height: var(--rule); }
+
 /* ---------- Footer: on the desk, below the sheet ---------- */
 .lfoot {
   max-width: 1200px; margin: 0 auto; padding: 8px 24px 32px;
@@ -303,6 +335,11 @@
   .hero-l { grid-template-columns: minmax(0, 1fr); padding-top: 24px; }
   .curve { margin-top: var(--rule); }
   .math { grid-template-columns: 1fr; max-width: 460px; }
+}
+@media (max-width: 860px) {
+  /* Four page tabs and the buttons need the room, so the logo stands alone. */
+  .lnav__brand span { display: none; }
+  .lnav__links { gap: 18px; white-space: nowrap; }
 }
 @media (max-width: 760px) {
   .landing { --margin-x: 44px; }

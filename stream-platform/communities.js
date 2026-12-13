@@ -10,8 +10,8 @@
 // `LIVE_STREAMS` with the streaming backend. Strava is real: /api/strava (api/strava.js)
 // handles OAuth and lists the signed-in user's own activities.
 //
-// Routes (hash): #skill=<id>&tab=progress|forum|groups&sub=&sort=new&thread=<postId>,
-// #group=<id>&tab=… and #invite=<code> (groups.js), #post=<id> (one post, e.g. an unlisted one).
+// Routes (hash): #skill=<id>&tab=progress|challenge|forum|groups&sub=&sort=new&thread=<postId>,
+// #group=<id>&tab=… and #invite=<code> (groups.js), #challenge=<skill> (challenge.js), #post=<id> (one post, e.g. an unlisted one).
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const main = $("#learnMain");
@@ -156,9 +156,11 @@ async function communityApi(path, { method = "GET", body } = {}) {
 
 const fromServer = (p) => ({
   ...p, id: `s${p.id}`, serverId: p.id, server: true,
+  audioSrc: p.audio == null ? null : `/api/communities/posts/${p.id}/media/${p.audio}`,
   media: p.photo
     ? [{ type: "image", label: "Proof photo", src: `/api/communities/posts/${p.id}/photo` }]
-    : Array.from({ length: p.photos || 0 }, (_, i) => ({ type: "image", label: `Photo ${i + 1}`, src: `/api/communities/posts/${p.id}/media/${i}` })),
+    : Array.from({ length: p.photos || 0 }, (_, i) => ({ type: p.videos?.includes(i) ? "video" : "image", label: `Photo ${i + 1}`, src: `/api/communities/posts/${p.id}/media/${i}` }))
+      .filter((_, i) => i !== p.audio),
 });
 
 function upsert(raw) {
@@ -251,7 +253,7 @@ function persist() {
 }
 
 // ---------- UI state ----------
-// mode: hub | skill | group | invite | post. On a group page, `skill` is set once the group loads.
+// mode: hub | skill | group | invite | challenge | post. On a group page, `skill` is set once the group loads.
 let view = { mode: "hub", skill: null, tab: "progress", sub: null, sort: "top" };
 let query = ""; // hub search
 let draft = { media: [], strava: null };
@@ -406,15 +408,18 @@ function postCard(p, showSkill = view.mode === "hub" || view.mode === "post") {
       ${avatar(p.user, p.hue)}
       <div class="post__who">
         <p><strong>${esc(p.user)}</strong>${showSkill ? ` in <a href="${skillHref(s.id)}">${s.name}</a>` : ""}</p>
-        <p class="post__meta">${esc(p.sub)} · ${timeAgo(p.t)}</p>
+        <p class="post__meta">${p.challenge ? "Daily challenge" : esc(p.sub)} · ${timeAgo(p.t)}</p>
         ${audienceHTML(p)}
       </div>
       ${p.minutes ? `<span class="post__minutes" title="Time practiced">${ICONS.clock}${fmtMinutes(p.minutes)}</span>` : ""}
       ${deleteBtn(p)}
     </header>
     ${p.kind === "thread" ? `<p class="post__title">${esc(p.title)}</p>` : ""}
+    ${p.challenge ? `<p class="post__title">${esc(p.challenge.title)}</p>` : ""}
     ${p.body ? `<p class="post__body">${esc(p.body)}</p>` : ""}
+    ${p.audioSrc ? audioHTML(p.audioSrc, p.challenge?.audioSec) : ""}
     ${mediaHTML(p.media)}
+    ${p.challenge ? challengeNotesHTML(p) : ""}
     ${p.transcript ? `<p class="transcript">${esc(p.transcript)}</p>` : ""}
     ${p.strava ? stravaCard(p.strava) : ""}
     ${p.strava && p.server ? `<p class="post__note muted">Only you see the Strava activity: Strava only lets us show it to you.</p>` : ""}
@@ -733,7 +738,9 @@ function renderSkill() {
   document.title = `${s.name} · Communities`;
   const inSkill = allPosts().filter((p) => p.skill === s.id);
   const posts = inSkill.filter((p) => !sub || p.sub === sub);
-  const progress = posts.filter((p) => p.kind === "progress").sort(sort === "new" ? (a, b) => b.t - a.t : byPopular);
+  // Daily challenge responses have their own tab.
+  const responses = inSkill.filter((p) => p.challenge);
+  const progress = posts.filter((p) => p.kind === "progress" && !p.challenge).sort(sort === "new" ? (a, b) => b.t - a.t : byPopular);
   const threads = posts.filter((p) => p.kind === "thread").sort((a, b) => lastActivity(b) - lastActivity(a));
   const live = liveIn(s.id, sub);
   const member = isJoined(s.id);
@@ -756,10 +763,12 @@ function renderSkill() {
       <button class="btn ${member ? "btn--secondary" : "btn--primary"}" data-action="join" aria-pressed="${member}">${member ? "Joined ✓" : "Join community"}</button>
     </header>
 
-    ${tab === "groups" ? "" : `<nav class="chips" aria-label="Topics">
+    ${tab === "groups" || tab === "challenge" ? "" : `<nav class="chips" aria-label="Topics">
       <a class="chip ${!sub ? "is-active" : ""}" href="${subHref(null)}">All</a>
       ${s.subs.map((t) => `<a class="chip ${sub === t ? "is-active" : ""}" href="${subHref(t)}">${esc(t)}</a>`).join("")}
     </nav>`}
+
+    <div id="challengeSlot">${challengeHTML(s)}</div>
 
     <section class="shelf">
       <h2 class="shelf__title">${live.length ? `<span class="live-dot"></span> ` : ""}Live now${sub ? ` in ${esc(sub)}` : ""}</h2>
@@ -772,6 +781,7 @@ function renderSkill() {
 
     <nav class="tabs" aria-label="Sections">
       <a class="tab ${tab === "progress" ? "is-active" : ""}" href="${here({ tab: "progress" })}">Progress <span class="tab__count">${progress.length}</span></a>
+      ${s.challenges ? `<a class="tab ${tab === "challenge" ? "is-active" : ""}" href="${here({ tab: "challenge", sub: null })}">Daily challenge <span class="tab__count">${responses.length}</span></a>` : ""}
       <a class="tab ${tab === "forum" ? "is-active" : ""}" href="${here({ tab: "forum" })}">Discussions <span class="tab__count">${threads.length}</span></a>
       <a class="tab ${tab === "groups" ? "is-active" : ""}" href="${here({ tab: "groups", sub: null })}">Groups <span class="tab__count">${Audience.mine.filter((g) => g.skill === s.id && g.status === "active").length}</span></a>
     </nav>
@@ -779,7 +789,8 @@ function renderSkill() {
     ${tab === "groups" ? groupsTabHTML(s) : `<div class="learn-cols">
       <div>
         ${
-          tab === "forum"
+          tab === "challenge" ? challengeTabHTML(s, responses)
+            : tab === "forum"
             ? `${threadComposer(s, sub)}
                ${threads.length ? `<ul class="thread-list">${threads.map(threadRow).join("")}</ul>` : empty("No discussions yet. Ask the first question!")}`
             : `${progressComposer(s, sub)}
@@ -825,6 +836,7 @@ function render() {
   renderSidenav();
   if (view.mode === "group") renderGroup();
   else if (view.mode === "invite") renderInvite();
+  else if (view.mode === "challenge") renderChallenge();
   else if (view.mode === "post") renderPermalink();
   else if (view.skill) renderSkill();
   else renderHub();
@@ -832,6 +844,7 @@ function render() {
 
 function resetDraft() {
   draft.media.forEach((m) => m.session && URL.revokeObjectURL(m.src));
+  discardRecording();
   draft = { media: [], strava: null };
   stravaOpen = false;
 }
@@ -847,12 +860,15 @@ function route() {
     view = { mode: "group", groupId, skill: loaded ? skillById(loaded.skill) : null, tab, sub: null, sort };
   } else if (q.get("invite")) {
     view = { mode: "invite", code: q.get("invite"), skill: null };
+  } else if (skillById(q.get("challenge"))?.challenges) {
+    view = { mode: "challenge", skill: skillById(q.get("challenge")), tab: "challenge", sub: null, sort };
   } else if (q.get("post")) {
     view = { mode: "post", postId: Number(q.get("post")) || 0, skill: null };
   } else {
     const skill = skillById(q.get("skill")) || null;
     const sub = skill && skill.subs.includes(q.get("sub")) ? q.get("sub") : null;
-    const tab = ["progress", "forum", "groups"].includes(q.get("tab")) ? q.get("tab") : skill?.defaultTab || "progress";
+    const tabs = ["progress", "forum", "groups", ...(skill?.challenges ? ["challenge"] : [])];
+    const tab = tabs.includes(q.get("tab")) ? q.get("tab") : skill?.defaultTab || "progress";
     view = { mode: skill ? "skill" : "hub", skill, tab, sub, sort };
   }
   const place = (v) => `${v.mode}:${v.skill?.id}:${v.groupId}`;
@@ -860,6 +876,7 @@ function route() {
   const threadId = q.get("thread");
   if (threadId) openThreads.add(threadId);
   render();
+  loadChallenges();
   const target = threadId && main.querySelector(`[data-id="${CSS.escape(threadId)}"]`);
   target ? target.scrollIntoView({ block: "center" }) : window.scrollTo(0, 0);
 }
@@ -982,6 +999,7 @@ main.addEventListener("click", (e) => {
         communityApi(`posts/${p.serverId}`, { method: "DELETE" })
           .then(() => {
             forgetPost(p);
+            if (p.challenge && challengeInfo.done[p.skill] === p.serverId) delete challengeInfo.done[p.skill];
             if (permalink?.post === p) Object.assign(permalink, { post: null, error: "You deleted this post." });
             render();
           })
@@ -1026,7 +1044,8 @@ main.addEventListener("click", (e) => {
       break;
     }
     case "pick-media":
-      if (draft.media.length >= MAX_MEDIA) return toast(`You can attach up to ${MAX_MEDIA} photos.`);
+      if (draft.media.length >= MAX_MEDIA) return toast(`You can attach up to ${MAX_MEDIA} files.`);
+      $("#mediaInput").accept = view.mode === "challenge" && challengeInfo.video ? `${PHOTO_ACCEPT},${VIDEO_ACCEPT}` : PHOTO_ACCEPT;
       $("#mediaInput").click();
       break;
     case "remove-media": {
@@ -1231,7 +1250,7 @@ $("#mediaInput").addEventListener("change", async (e) => {
   const all = [...e.target.files];
   e.target.value = "";
   const files = all.slice(0, MAX_MEDIA - draft.media.length);
-  if (files.length < all.length) toast(`Only ${MAX_MEDIA} photos per post.`);
+  if (files.length < all.length) toast(`Only ${MAX_MEDIA} files per post.`);
   for (const f of files) {
     if (isImageFile(f)) {
       try {
@@ -1241,8 +1260,10 @@ $("#mediaInput").addEventListener("change", async (e) => {
       } catch (err) {
         toast(`Couldn't read ${f.name}. ${err.message}`);
       }
+    } else if (view.mode === "challenge") {
+      await addChallengeVideo(f);
     } else if (isVideoFile(f)) {
-      // Videos aren't stored on the server yet, so posts can't carry them.
+      // Only daily challenge responses can carry videos (challenge.js).
       toast("Videos can't be posted yet. Add photos instead.");
     }
   }

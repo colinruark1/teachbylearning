@@ -26,6 +26,16 @@
 //   GET    members                        { joined: [skill ids], counts: { skill: member count } }
 //   POST   members/:skill                 join a community (joining twice is fine) → same shape as GET
 //   DELETE members/:skill                 leave it → same shape as GET
+// Daily challenges (written on the admin dashboard)
+//   GET    challenges?day=YYYY-MM-DD      for your local date: { challenges: { skill: { title, body, steps } },
+//                                         done: { skill: your response's post id },
+//                                         credit: { skill: [{ habit, name }] } (commitments it can count
+//                                         toward), video: can videos be uploaded, userId }
+//   POST   challenges/:skill              submit your response, once per challenge: { day, before, questions,
+//                                         ideas, shareNotes, body, minutes, habit, photos, video, audio,
+//                                         audioSec, visibility, groups } → the post. Also adds a check-in (habit credit)
+//   POST   challenges/:skill/video        { day, type, size } → { url, ref }: PUT the video to url, then
+//                                         submit with video: ref
 // Groups
 //   GET    groups[?skill=]                { mine, discover }: your groups, and listed ones in that community
 //   POST   groups                         { skill, name, description, rules, access, posting } → create (you own it)
@@ -44,11 +54,13 @@
 //   GET    invites/:code                  what an invite link leads to
 //   POST   invites/:code                  join by invite link → { groupId }
 import { randomUUID } from "node:crypto";
-import { HttpError, bad, json, str, requireUser, readBody, handler, fileResponse, toId, jpegFromDataUrl } from "../lib/http.js";
+import { HttpError, bad, json, str, requireUser, readBody, handler, fileResponse, toId, jpegFromDataUrl, audioFromDataUrl } from "../lib/http.js";
 import { pool } from "../lib/db.js";
 import { storage } from "../lib/storage/index.js";
 import { COMMUNITIES, isCommunity, shareTarget, hueFor } from "../lib/communities.js";
 import * as groups from "../lib/groups.js";
+import { challengesOn, currentDay } from "../lib/challenges.js";
+import { HABITS } from "../lib/habits.js";
 
 const LIMIT = 300;
 const MAX_PHOTOS = 4;
@@ -96,6 +108,9 @@ async function listPosts(user, { id = null, group = null } = {}) {
             coalesce(c.proof_type = 'photo', false) as photo,
             case when c.proof_type = 'photo' then nullif(c.proof_transcript, '') end as transcript,
             (select count(*) from community_post_media pm where pm.post_id = p.id)::int as photos,
+            array(select pm.position::int from community_post_media pm where pm.post_id = p.id and pm.kind = 'video') as videos,
+            (select min(pm.position)::int from community_post_media pm where pm.post_id = p.id and pm.kind = 'audio') as audio,
+            p.challenge, p.challenge_day as "challengeDay",
             (select count(*) from community_like l where l.post_id = p.id)::int as likes,
             exists (select 1 from community_like l where l.post_id = p.id and l.user_id = $1) as liked,
             ${group ? "gp.pinned_at is not null" : "false"} as pinned
@@ -136,10 +151,18 @@ async function listPosts(user, { id = null, group = null } = {}) {
   return posts.map((p) => ({
     id: Number(p.id), kind: p.kind, skill: p.skill, sub: p.sub, title: p.title, body: p.body, minutes: p.minutes,
     visibility: p.visibility, groups: groupsOf[p.id] || [], pinned: p.pinned, strava: p.strava,
-    photo: p.photo, photos: p.photos, transcript: p.transcript,
+    challenge: challengeOf(p, user), photo: p.photo, photos: p.photos, videos: p.videos, audio: p.audio, transcript: p.transcript,
     user: p.name || "Member", hue: hueFor(p.user_id), mine: p.user_id === user.id, t: p.t,
     likes: p.likes, liked: p.liked, comments: byPost[p.id] || [],
   }));
+}
+
+// A challenge response's title, day and notes. Notes kept private go only to the author.
+function challengeOf(p, user) {
+  if (!p.challenge) return null;
+  const { title, before, questions, ideas, shareNotes, audioSec } = p.challenge;
+  const notes = shareNotes || p.user_id === user.id;
+  return { title, day: p.challengeDay, shareNotes, audioSec, before: notes ? before : "", questions: notes ? questions : [], ideas: notes ? ideas : [] };
 }
 
 async function onePost(user, id) {
@@ -191,19 +214,36 @@ async function createPost(user, body) {
   if (kind === "progress" && !text && !photos.length && !strava) bad("Write something or attach a photo or activity.");
   const visibility = visibilityOf(body?.visibility);
   const groupIds = await groups.postableGroups(user, skill, body?.groups);
+  return insertPost(user, { skill, sub, kind, title, text, minutes, visibility, strava }, { photos, groupIds });
+}
 
+// Saves a post with its photos, video, recording and groups, and (for challenge responses) its
+// check-in, all or nothing. `video`: { provider, ref } of a file that's already uploaded.
+// `audio`: audioFromDataUrl's result.
+async function insertPost(user, p, { photos = [], video = null, audio = null, groupIds = [], checkin = null }) {
   // Photos go to file storage first; if saving the post fails, they're removed again.
   const stored = [];
   const client = await pool.connect();
   try {
     for (const bytes of photos) stored.push(await storage.put(`post/${user.id}/${randomUUID()}.jpg`, bytes, "image/jpeg"));
+    if (audio) stored.push({ ...await storage.put(`audio/${user.id}/${randomUUID()}.${audio.ext}`, audio.bytes, audio.type), kind: "audio" });
     await client.query("begin");
+    let checkinId = null;
+    if (checkin) {
+      const { rows: [c] } = await client.query(
+        `insert into habit_checkin (user_id, habit, day, proof_type, proof, details, reflection)
+         values ($1, $2, $3, 'challenge', $4, $5, $6) returning id`,
+        [user.id, checkin.habit, checkin.day, checkin.title, checkin.details, checkin.reflection]);
+      checkinId = c.id;
+    }
     const { rows: [{ id }] } = await client.query(
-      `insert into community_post (user_id, skill, sub, kind, title, body, minutes, visibility, strava)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
-      [user.id, skill, sub, kind, title, text, minutes, visibility, strava]);
-    for (const [i, f] of stored.entries()) {
-      await client.query("insert into community_post_media (post_id, position, storage, ref) values ($1, $2, $3, $4)", [id, i, f.provider, f.ref]);
+      `insert into community_post (user_id, skill, sub, kind, title, body, minutes, visibility, strava, checkin_id, challenge_day, challenge)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id`,
+      [user.id, p.skill, p.sub, p.kind, p.title ?? null, p.text, p.minutes, p.visibility, p.strava ?? null,
+        checkinId, p.challengeDay ?? null, p.challenge ?? null]);
+    const media = [...stored.map((f) => ({ kind: "photo", ...f })), ...(video ? [{ ...video, kind: "video" }] : [])];
+    for (const [i, f] of media.entries()) {
+      await client.query("insert into community_post_media (post_id, position, storage, ref, kind) values ($1, $2, $3, $4, $5)", [id, i, f.provider, f.ref, f.kind]);
     }
     await groups.setPostGroups(client, id, groupIds);
     await client.query("commit");
@@ -214,6 +254,96 @@ async function createPost(user, body) {
     throw e;
   } finally {
     client.release();
+  }
+}
+
+/* ---------- Daily challenge responses ---------- */
+
+const VIDEO_EXT = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" };
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // same as the bucket's limit (lib/storage/supabase.js)
+
+// Active commitments a challenge in each community can count toward: the ones that share there
+// or whose habit belongs there. { skill: [{ habit, name }] }
+async function creditOptions(user) {
+  const { rows } = await pool.query("select habit, community from habit_commitment where user_id = $1 and active order by time_local", [user.id]);
+  const out = {};
+  for (const { habit, community } of rows) {
+    for (const skill of new Set([community, HABITS[habit]?.community])) {
+      if (skill && isCommunity(skill)) (out[skill] ??= []).push({ habit, name: HABITS[habit]?.name ?? habit });
+    }
+  }
+  return out;
+}
+
+async function myChallenges(user, day) {
+  const challenges = await challengesOn(day);
+  const [{ rows }, credit, video] = await Promise.all([
+    pool.query("select skill, id from community_post where user_id = $1 and challenge_day = $2", [user.id, day]),
+    creditOptions(user), storage.acceptsVideo()]);
+  return { challenges, done: Object.fromEntries(rows.map((r) => [r.skill, Number(r.id)])), credit, video, userId: user.id };
+}
+
+// The challenge a member is responding to: it must exist, and they can respond only once.
+async function openChallenge(user, skill, rawDay) {
+  const day = currentDay(rawDay);
+  const challenge = (await challengesOn(day))[skill];
+  if (!challenge) throw new HttpError(404, "This challenge isn't available any more.");
+  const { rowCount } = await pool.query(
+    "select 1 from community_post where user_id = $1 and skill = $2 and challenge_day = $3", [user.id, skill, day]);
+  if (rowCount) throw new HttpError(409, ALREADY_DONE);
+  return { day, challenge };
+}
+const ALREADY_DONE = "You've already submitted this challenge. Your response is in the Daily challenge section.";
+
+async function challengeVideoUrl(user, skill, body) {
+  await openChallenge(user, skill, body?.day);
+  const ext = VIDEO_EXT[body?.type];
+  if (!ext) bad("Videos can be MP4, MOV or WebM files.");
+  if (!(Number(body?.size) > 0 && Number(body.size) <= MAX_VIDEO_BYTES)) bad("That video is too large. Videos can be up to 50 MB.");
+  if (!(await storage.acceptsVideo())) throw new HttpError(503, "Video uploads aren't available right now. Add photos instead.");
+  const { url, ref } = await storage.uploadUrl(`video/${user.id}/${randomUUID()}.${ext}`);
+  return { url, ref };
+}
+
+// An uploaded video this user may attach, as { provider, ref }. The path says whose it is.
+async function uploadedVideo(user, ref) {
+  const [folder, owner, file, ...rest] = String(ref).split("/");
+  if (folder !== "video" || owner !== user.id || rest.length || !/^[\w-]{36}\.(mp4|mov|webm)$/.test(file || "")) bad("Upload the video again.");
+  if (!(await storage.acceptsVideo())) throw new HttpError(503, "Video uploads aren't available right now. Remove the video and try again.");
+  if (!(await storage.stat(storage.id, ref))) bad("The video didn't finish uploading. Try again.");
+  return { provider: storage.id, ref };
+}
+
+const bullets = (v) => (Array.isArray(v) ? v : []).map((x) => str(x, 300)).filter(Boolean).slice(0, 20);
+
+async function submitChallenge(user, skill, body) {
+  const { day, challenge } = await openChallenge(user, skill, body?.day);
+  const text = str(body?.body, 10000);
+  const raw = Array.isArray(body?.photos) ? body.photos : [];
+  if (raw.length + (body?.video ? 1 : 0) > MAX_PHOTOS) bad(`You can attach up to ${MAX_PHOTOS} files.`);
+  const photos = raw.map((d) => jpegFromDataUrl(d));
+  const audio = body?.audio ? audioFromDataUrl(body.audio) : null;
+  if (!text && !photos.length && !body?.video && !audio) bad("Add your work first: write something or upload a file.");
+  const m = Math.round(Number(body?.minutes));
+  const minutes = m >= 1 ? Math.min(m, 1440) : 1;
+  const visibility = visibilityOf(body?.visibility);
+  const groupIds = await groups.postableGroups(user, skill, body?.groups);
+  const habit = (await creditOptions(user))[skill]?.find((o) => o.habit === body?.habit)?.habit ?? "challenge";
+  const video = body?.video ? await uploadedVideo(user, body.video) : null;
+  const { title } = challenge;
+  try {
+    return await insertPost(user, {
+      skill, sub: COMMUNITIES[skill][0], kind: "progress", text, minutes, visibility, challengeDay: day,
+      challenge: {
+        title, before: str(body?.before, 4000), questions: bullets(body?.questions), ideas: bullets(body?.ideas),
+        shareNotes: body?.shareNotes === true,
+        audioSec: audio ? Math.min(Math.max(Math.round(Number(body?.audioSec)) || 0, 0), 3600) : 0,
+      },
+    }, { photos, video, audio, groupIds, checkin: { habit, day, title, details: { challenge: title, skill, minutes }, reflection: text.slice(0, 4000) } });
+  } catch (e) {
+    if (e.code === "23505" && e.constraint === "community_post_challenge") throw new HttpError(409, ALREADY_DONE); // sent twice at once
+    if (e.code === "23505" && e.constraint === "community_post_media_video") bad("Upload the video again.");
+    throw e;
   }
 }
 
@@ -327,12 +457,12 @@ async function postPhoto(user, id) {
   return fileResponse(await storage.open(rows[0].proof_storage, rows[0].proof));
 }
 
-async function postMedia(user, id, n) {
+async function postMedia(user, id, n, request) {
   await requireVisible(user, id);
   const { rows } = await pool.query(
     "select storage, ref from community_post_media where post_id = $1 and position = $2", [id, n]);
   if (!rows[0]) throw new HttpError(404, "Not found.");
-  return fileResponse(await storage.open(rows[0].storage, rows[0].ref));
+  return fileResponse(await storage.open(rows[0].storage, rows[0].ref), request);
 }
 
 // Keeps the clean original of a watermarked post photo. Author only; a later upload replaces it.
@@ -391,9 +521,13 @@ async function route(request, path) {
   if ((a = is("POST", /^posts\/(\d+)\/comments$/))) return json(await addComment(user, toId(a[0]), body), 201);
   if ((a = is("DELETE", /^posts\/(\d+)\/comments\/(\d+)$/))) return json(await deleteComment(user, toId(a[0]), toId(a[1])));
   if ((a = is("GET", /^posts\/(\d+)\/photo$/))) return postPhoto(user, toId(a[0]));
-  if ((a = is("GET", /^posts\/(\d+)\/media\/(\d+)$/))) return postMedia(user, toId(a[0]), Number(a[1]));
+  if ((a = is("GET", /^posts\/(\d+)\/media\/(\d+)$/))) return postMedia(user, toId(a[0]), Number(a[1]), request);
   if ((a = is("POST", /^posts\/(\d+)\/media\/(\d+)\/original$/))) return json(await saveMediaOriginal(user, toId(a[0]), Number(a[1]), body));
   if ((a = is("GET", /^posts\/(\d+)\/media\/(\d+)\/original$/))) return mediaOriginal(user, toId(a[0]), Number(a[1]));
+
+  if (is("GET", /^challenges$/)) return json(await myChallenges(user, url.searchParams.get("day")));
+  if ((a = is("POST", /^challenges\/([\w-]+)$/))) return json(await submitChallenge(user, a[0], body), 201);
+  if ((a = is("POST", /^challenges\/([\w-]+)\/video$/))) return json(await challengeVideoUrl(user, a[0], body));
 
   // Groups
   if (is("GET", /^members$/)) return json(await memberships(user));

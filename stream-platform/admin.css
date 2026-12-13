@@ -22,6 +22,37 @@
 .admin-stats b { font-size: 28px; font-weight: 800; line-height: 1.1; }
 .admin-stats span { color: var(--text-muted); font-size: 13px; }
 
+/* Daily challenges */
+.challenge-date { display: flex; align-items: center; gap: 8px; }
+.challenge-date .field { height: 34px; padding-block: 0; }
+.challenge-week { display: grid; grid-template-columns: repeat(7, minmax(92px, 1fr)); gap: 8px; overflow-x: auto; }
+.challenge-day {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  padding: 10px 12px; text-align: left; font-size: 13px;
+  background: var(--bg-alt); border: 1px solid var(--border); border-radius: 10px;
+}
+.challenge-day:hover { background: var(--bg-hover); }
+.challenge-day.is-active { background: var(--surface); border-color: var(--accent); }
+.challenge-day__count { color: var(--text-muted); font-size: 12px; }
+.challenge-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
+.challenge-form {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px;
+  background: var(--bg-alt); border: 1px solid var(--border); border-radius: 10px;
+}
+.challenge-form__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.challenge-form__head h3 { font-size: 15px; font-weight: 700; }
+.challenge-form__head .muted { font-size: 12px; }
+.challenge-form__field { display: flex; flex-direction: column; gap: 4px; }
+.challenge-form__field .field { width: 100%; }
+.challenge-form textarea { resize: vertical; }
+.challenge-steps { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.challenge-step { display: flex; align-items: center; gap: 6px; }
+.challenge-step textarea { flex: 1; min-width: 0; }
+.challenge-step label { display: flex; align-items: center; gap: 4px; flex-shrink: 0; color: var(--text-muted); font-size: 13px; }
+.challenge-step input { width: 64px; }
+.challenge-steps__add { align-self: flex-start; }
+.challenge-form__bar { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; }
+
 /* Health */
 .health { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .health__item {

@@ -1,7 +1,7 @@
 // Copies photos stored by any other provider (including old check-in photos stored inline in
 // Postgres) to the active storage provider, then updates each row. Covers every stored photo:
-// check-in proof photos, photos on community posts, and the clean originals of watermarked
-// ones (KINDS below). Safe to re-run: files already on the active provider are skipped. Old
+// check-in proof photos, photos on community posts, the clean originals of watermarked
+// ones, and voice recordings (lib/storage/kinds.js). Safe to re-run: files already on the active provider are skipped. Old
 // files are removed after each one is moved.
 //
 //   npm run storage:migrate            (add -- --dry-run to only count)
@@ -35,8 +35,12 @@ try {
         try {
           const file = await storage.open(r.storage, r.ref);
           if (file.temporary) throw new Error(`${r.storage} is unreachable; try again when it's back.`);
-          const bytes = file.bytes ?? Buffer.from(await (await fetch(file.redirect)).arrayBuffer());
-          const { ref } = await storage.put(`${k.folder}/${r.owner}/migrated-${k.folder}-${id}.jpg`, bytes, "image/jpeg", { fallback: false });
+          const res = file.bytes ? null : await fetch(file.redirect);
+          const bytes = file.bytes ?? Buffer.from(await res.arrayBuffer());
+          const type = k.audio ? file.contentType ?? res.headers.get("content-type") : "image/jpeg";
+          const ext = { "image/jpeg": "jpg", "audio/webm": "webm", "audio/mp4": "m4a" }[type];
+          if (!ext) throw new Error(`Unexpected file type ${type}.`);
+          const { ref } = await storage.put(`${k.folder}/${r.owner}/migrated-${k.folder}-${id}.${ext}`, bytes, type, { fallback: false });
           await pool.query(
             `update ${k.table} set ${k.ref} = $${k.key.length + 1}, ${k.storage} = $${k.key.length + 2}
              where ${k.key.map((c, i) => `${c} = $${i + 1}`).join(" and ")}`,

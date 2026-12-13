@@ -9,6 +9,11 @@
 // view hides it, so the site looks exactly as members see it. The choice is remembered
 // per browser. This only changes what's shown: /api/admin checks admin rights itself.
 (function () {
+  // Where the nav's Feedback button goes (shown to signed-in users on every app page).
+  // Paste the Google Form's link between the quotes, e.g. "https://forms.gle/…".
+  // While it's empty, the button shows but does nothing.
+  const FEEDBACK_URL = "https://forms.gle/zh9wDbYPLyUmyvwt8";
+
   const root = document.documentElement;
   root.style.visibility = "hidden";
   const VIEW_KEY = "tbl.viewAs";
@@ -85,6 +90,28 @@
             });
             right.prepend(sw);
           }
+
+          // Feedback: opens the form in a new tab. Phones show just the icon (styles.css).
+          const fb = document.createElement("a");
+          fb.className = "feedback-btn";
+          fb.innerHTML = '<svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 4h14v10H9l-4 3v-3H3z"/><path d="M7 8h6M7 11h4"/></svg><span>Feedback</span>';
+          fb.setAttribute("aria-label", "Send feedback");
+          if (FEEDBACK_URL) {
+            fb.href = FEEDBACK_URL;
+            fb.target = "_blank";
+            fb.rel = "noopener";
+          } else {
+            fb.setAttribute("aria-disabled", "true");
+            fb.title = "The feedback form isn't linked yet";
+          }
+
+          // Donate: the public donate page. Same look as Feedback, and also just an icon on phones.
+          const give = document.createElement("a");
+          give.className = "feedback-btn";
+          give.href = "/donate.html";
+          give.setAttribute("aria-label", "Donate");
+          give.innerHTML = '<svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 16.5C5.5 13 3 10.5 3 7.5A3.5 3.5 0 0 1 10 6a3.5 3.5 0 0 1 7 1.5c0 3-2.5 5.5-7 9z"/></svg><span>Donate</span>';
+          right.prepend(give, fb);
         }
 
         // Log out buttons: the nav's (hidden on phones) and the one on Settings.

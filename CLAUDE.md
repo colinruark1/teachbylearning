@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Plain HTML/CSS/vanilla JS: no framework, build step, tests or linter. The server is Vercel functions (`api/`, `lib/`, ESM) with Better Auth and Postgres.
+Plain HTML/CSS/vanilla JS: no framework, build step or linter. Tests are in `tests/`. The server is Vercel functions (`api/`, `lib/`, ESM) with Better Auth and Postgres.
 
 - **Repo root**: the landing site, including the real login dialog (only on `index.html`; other pages link to `index.html#login` / `#signup`).
 - **`stream-platform/`**: the signed-in app. Its home is `communities.html`. `browse.html` + `app.js` are an unlinked old mockup kept for reuse.
@@ -14,10 +14,17 @@ Most files open with a comment explaining their routes, rules and flow; read it 
 - First time: `npm install`, fill in `.env.local`, then `npm run migrate`.
 - `vercel dev` from the repo root. (`python3 -m http.server` serves the static pages, but login and app pages need the API.)
 - Env vars are documented in `.env.example` and go in `.env.local`. (Two optional ones are only documented in code: `LANGUAGE_DEMO_EMAILS` in `lib/admin.js`, `PREVIEW_BASE_URL` in `lib/db.js`.) `vercel dev` only reads `.env`, so `.env` is a symlink to it. Two optional ones are only in the code: `LANGUAGE_DEMO_EMAILS` (`lib/admin.js`) and `PREVIEW_BASE_URL` (`lib/db.js`).
-- With no tests, `node --check <file>` catches syntax errors; check behavior in the browser.
 - `npm run migrate` creates or updates the tables: Better Auth's, then `lib/schema.sql`.
 - File storage: `npm run storage:setup` creates and tests the bucket; `npm run storage:migrate -- --dry-run` counts photos left to move.
 - Phone reminders locally: `PHONE_PROVIDER=log` prints messages (verification code `000000`), and `npm run reminders:dev` ticks every minute. Fake a reply with `curl -X POST localhost:3000/api/inbound -H 'x-dev-inbound: 1' -d '{"from":"+1555…","text":"status"}'`.
+
+## Testing
+
+- `npm run check` (seconds): syntax, globals declared twice on a page, `?v=N` versions, literal colors, image sizes. `CHECK_BASE=Community npm run check` also finds changed files whose `N` wasn't raised.
+- `npm test`: Playwright against the real app, served by `tests/server.js` with a throwaway Postgres. It ignores `.env.local` and refuses any database that isn't on localhost. Once: `npx playwright install chromium`, and start a database with `docker run -d --name tbl-test -e POSTGRES_PASSWORD=postgres -p 54329:5432 postgres:17` (or set `TEST_DATABASE_URL`).
+- `.github/workflows/tests.yml` runs both on every pull request.
+- Import `test` from `tests/fixtures.js`: it stubs outside services and fails on uncaught page errors.
+- A new setting must be listed in `.env.example`, because the tests clear the variables named there.
 
 ## Deploying (Vercel, from the repo root)
 
@@ -26,12 +33,12 @@ Most files open with a comment explaining their routes, rules and flow; read it 
 - Preview deploys ignore `BETTER_AUTH_URL` and use the branch URL. The other env vars must be enabled for Preview too.
 - Webhooks: run `npm run messaging:webhook` and `npm run strava:webhook` once with `BETTER_AUTH_URL` set to the deployed origin, set the values they print, then redeploy.
 - Reminders need something to `POST /api/reminders` every 1–5 minutes with `Authorization: Bearer $CRON_SECRET` (cron-job.org or `.github/workflows/reminders.yml`); Vercel Hobby cron is only daily. They aren't live yet, and onboarding says so (`previewText` in `onboarding.js`).
-- Vercel serves every repo file publicly, so never commit anything private, even in a `.md`.
+- Vercel serves every repo file publicly, so never commit anything private, even in a `.md`. `vercel` deploys from your machine ignore `.gitignore`, so private untracked files must also be in `.vercelignore`.
 
 ## How it fits together
 
 - **API requests**: `vercel.json` rewrites `/api/<name>/<path>` to the single function `api/<name>.js`, which routes on `__path`. Wrap routers in `handler` from `lib/http.js` and throw `HttpError` / `bad()`; the client shows the `message`. A new top-level API with sub-paths needs its own rewrite. Groups and invites have no function of their own: `api/communities.js` routes them to `lib/groups.js`. `api/inbound.js` and `api/reminders.js` are called by outside services, not the browser, so they skip `handler` and check a signature or secret instead.
-- **Sign-in**: `index.html` dialog → `auth-client.js` → `api/auth.js` (Better Auth, configured in `lib/auth.js`) → httpOnly cookie. On app pages, `auth-guard.js` checks the session, sends users without `onboardedAt` to `onboarding.html`, sets `window.currentUser` and fills in the nav. Extra session fields (`isAdmin`, `adminNeeds2fa`, `languageDemo`) come from `customSession` in `lib/auth.js`.
+- **Sign-in**: `index.html` dialog → `auth-client.js` → `api/auth.js` (Better Auth, configured in `lib/auth.js`) → httpOnly cookie. On app pages, `auth-guard.js` checks the session, sends users without `onboardedAt` to `onboarding.html`, sets `window.currentUser` and fills in the nav. If the check itself fails (network or server error) it shows a "Can't connect" screen instead of sending people to log in. Extra session fields (`isAdmin`, `adminNeeds2fa`, `languageDemo`) come from `customSession` in `lib/auth.js`.
 - **Core data flow**: onboarding saves one `habit_commitment` per habit → Today logs a `habit_checkin` with proof (`api/me.js`) → sharing it creates a `community_post` (`api/communities.js`), which is deleted with the check-in. `lib/reminders.js` reads the commitments to decide who to nudge, and `lib/bot.js` sends the messages and handles replies.
 - **Communities page**: `communities.js` routes by URL hash and calls into `groups.js` for group and invite pages and `challenge.js` for daily challenges.
 - **Daily challenges**: admins write one with timed sections → members run it at `#challenge=<skill>` (progress is kept in localStorage) → submitting creates a `community_post` (`challenge`, `challenge_day`) and a `habit_checkin` (`proof_type` `challenge`) together. The check-in's `habit` is `challenge` when it matches no commitment, so don't assume every check-in's habit is in `HABITS`.

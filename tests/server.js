@@ -13,6 +13,7 @@ const MAX_BODY = 4_500_000; // Vercel's request limit
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".png": "image/png", ".ico": "image/x-icon", ".svg": "image/svg+xml",
+  ".md": "text/markdown; charset=utf-8",
 };
 
 // The second run checks that lib/schema.sql is safe to repeat, as it is on every real migrate.

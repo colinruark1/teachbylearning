@@ -1,0 +1,10 @@
+# Never deployed (Vercel serves every deployed file publicly). `vercel` deploys from the
+# command line don't read .gitignore, so private files it lists must be listed here too.
+.env*
+TO*.md
+.DS_Store
+.github/
+tests/
+test-results/
+playwright-report/
+playwright.config.js

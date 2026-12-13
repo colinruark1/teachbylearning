@@ -1,0 +1,61 @@
+# Tests for every pull request. No secrets: the app runs in the job with a throwaway Postgres.
+# To make failures block merging: repo Settings → Rules → Rulesets → new branch ruleset for
+# Community → "Require status checks to pass" → add "Fast checks" and "Browser tests".
+name: Tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Fast checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the ?v=N check compares with the branch being merged into
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm run check
+        env:
+          CHECK_BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) }}
+
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17 # keep on the same major version as Neon
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 54329:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm test
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

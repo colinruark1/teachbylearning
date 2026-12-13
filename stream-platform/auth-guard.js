@@ -1,7 +1,9 @@
 // Login gate for the app pages. Load it in <head>, before the stylesheet.
 // The page stays hidden until /api/auth/get-session returns a user. Otherwise the
 // visitor goes to the landing page's login dialog, with ?next= set to bring them back.
-// This fails closed: if the auth API can't be reached, the visitor is sent to log in.
+// This fails closed: if the auth API can't be reached or answers with an error, the page stays
+// hidden behind a "Can't connect" screen with a retry button. That isn't the same as being
+// signed out, so it doesn't send anyone to log in.
 // Signed-in users who haven't finished onboarding are sent to onboarding.html first.
 //
 // Admins (session.user.isAdmin, see lib/admin.js) also get a "View as Admin / User"
@@ -23,11 +25,30 @@
 
   const toLogin = () => location.replace(`/?next=${encodeURIComponent(here())}#login`);
 
+  // The page is still in the DOM with its scripts running, but hidden. Only this box is visible.
+  const showCantConnect = () => {
+    const box = document.createElement("div");
+    box.className = "cant-connect";
+    box.setAttribute("role", "alert");
+    box.innerHTML = `
+      <h1>Can't connect</h1>
+      <p>We couldn't reach Teach by Learning. Check your connection and try again.</p>
+      <button type="button" class="btn btn--primary btn--lg">Try again</button>`;
+    const btn = box.querySelector("button");
+    btn.addEventListener("click", () => location.reload());
+    const show = () => { document.body.append(box); btn.focus(); };
+    document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", show) : show();
+  };
+
   const getView = () => { try { return localStorage.getItem(VIEW_KEY) || "admin"; } catch { return "admin"; } };
   const setView = (v) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } };
 
   fetch("/api/auth/get-session", { credentials: "same-origin" })
-    .then((r) => (r.ok ? r.json() : null))
+    .then((r) => {
+      if (r.ok) return r.json(); // null when signed out
+      if (r.status === 401) return null;
+      throw new Error(`get-session answered ${r.status}`);
+    })
     .then((session) => {
       const user = session?.user;
       if (!user) return toLogin();
@@ -140,5 +161,5 @@
       };
       document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", ready) : ready();
     })
-    .catch(toLogin);
+    .catch((e) => { console.error(e); showCantConnect(); });
 })();

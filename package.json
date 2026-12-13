@@ -9,11 +9,16 @@
     "messaging:webhook": "node scripts/register-webhook.js",
     "storage:setup": "node scripts/storage-setup.js",
     "storage:migrate": "node scripts/storage-migrate.js",
-    "strava:webhook": "node scripts/strava-webhook.js"
+    "strava:webhook": "node scripts/strava-webhook.js",
+    "check": "node tests/check.js",
+    "test": "playwright test"
   },
   "dependencies": {
     "better-auth": "1.7.26",
     "pg": "^8.13.1"
   },
-  "engines": { "node": ">=20.12" }
+  "engines": { "node": ">=20.12" },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
 }

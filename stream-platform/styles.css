@@ -57,6 +57,24 @@ h2, h3, p { margin: 0; }
 }
 .icon-btn:hover { background: var(--bg-hover); }
 
+/* ---------- Can't connect (auth-guard.js) ---------- */
+.cant-connect {
+  visibility: visible; /* the rest of the page is hidden */
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  font-size: 15px;
+  background: var(--bg);
+}
+.cant-connect h1 { margin: 0; font-size: 24px; }
+.cant-connect p { color: var(--text-muted); }
+
 /* ---------- Top nav ---------- */
 .topnav {
   position: fixed;

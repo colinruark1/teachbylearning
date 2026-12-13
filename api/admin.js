@@ -156,6 +156,8 @@ const KNOWN_GAPS = [
     detail: "Posts, discussions, groups, likes and comments are on the server (api/communities.js, lib/groups.js). Joining a community and community requests still live in each visitor's browser (localStorage), and posts saved by older versions stay in the browser that wrote them." },
   { id: "videos", name: "Video uploads", status: "missing",
     detail: "Daily challenges take videos once Supabase storage is set up. The Communities composer still takes photos only." },
+  { id: "portfolio", name: "Portfolios & accountability partners", status: "missing",
+    detail: "Prototypes for demo accounts (portfolio.html, partners.html). Every person, check-in and nudge on them is made up (demo/). Real ones would read members' check-ins, with their consent." },
 ];
 
 // Active provider's own checks, plus photos still held by an older provider.

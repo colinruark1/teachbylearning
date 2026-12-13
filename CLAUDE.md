@@ -50,7 +50,7 @@ Most files open with a comment explaining their routes, rules and flow; read it 
 - **Escaping**: pages render with template literals into `innerHTML`, so wrap all user text in `esc()`.
 - **Script globals**: scripts share one global scope. `habits.js`, `communities.js`, `settings.js` and `language.js` each declare `esc`, so never load two of them on the same page. `skills.js` must not declare `$`. `audience.js` declares only `Audience`. `groups.js` and `challenge.js` load before `communities.js`.
 - **Dates**: a habit day is the user's local calendar date, not UTC. `lib/db.js` returns `DATE` columns as `"YYYY-MM-DD"` strings; don't turn them into JS `Date`s, which can shift the day.
-- **No fake data**: no demo users, posts, counts or votes. `LIVE_STREAMS` stays empty until streaming has a backend.
+- **No fake data**: no demo users, posts, counts or votes, except on pages limited to demo accounts (see Demos below). `LIVE_STREAMS` stays empty until streaming has a backend.
 - **Dates**: days are plain `YYYY-MM-DD` strings in the user's time zone, and `lib/db.js` returns `DATE` columns that way. Don't convert them through `Date` at local midnight, which shifts the day.
 - **Schema**: `lib/schema.sql` is re-run in full on every migrate, so each statement must be safe to repeat (`add column if not exists`).
 - **New app page**: load `auth-guard.js` first in `<head>`. It's a client-side gate only; protect real data in the API (`requireUser` in `lib/http.js`).
@@ -77,4 +77,6 @@ Most files open with a comment explaining their routes, rules and flow; read it 
 - **Strava**: its API agreement limits showing a user's data to others, so return `community_post.strava` only to the post's author.
 - **Uploads**: Vercel caps request bodies at 4.5 MB, so photos are downscaled in the browser and clean originals of watermarked photos upload one per request. Only the author may fetch originals. Videos (daily challenges only, 50 MB) go from the browser straight to Supabase by signed URL and need `npm run storage:setup` re-run on buckets made before videos; without Supabase, `storage.acceptsVideo()` is false and the UI offers photos only. Voice recordings (`challengeAudio` in `SKILLS`) are capped at 3 MB so they fit through the API, and work with any storage provider.
 - **2FA** is optional for members but required for admins (`ADMIN_EMAILS`, `lib/admin.js`). The "View as" switch only changes the UI; the admin API checks rights itself.
-- **Language demo** (`language.html`, script in `spanish_practice.md`) is limited to `LANGUAGE_DEMO_EMAILS`; the API returns 404 to everyone else.
+- **Demos** are limited to `LANGUAGE_DEMO_EMAILS`: `auth-guard.js` sends everyone else to Today, and the APIs return 404.
+  - **Language** (`language.html`, script in `spanish_practice.md`).
+  - **Portfolio** (`portfolio.html?u=maya-okafor`) with an AI summary for employers (`api/portfolio.js`, needs `ANTHROPIC_API_KEY`), and **partner finder** (`partners.html?u=jordan-reyes`). Nothing links to them. Their people are made up, in `demo/`. Follow-through, match scores and nudge outcomes are computed by rules in `portfolio-data.js` and `partners-data.js`, ES modules shared by the pages and the API.

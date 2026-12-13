@@ -23,9 +23,10 @@ const read = (file) => readFileSync(file, "utf8");
 const files = git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0").filter((f) => f && existsSync(f));
 const pages = files.filter((f) => f.endsWith(".html"));
 
-// Local scripts, styles and images a page loads: [{ file, v, script }]
+// Local scripts, styles and images a page loads: [{ file, v, script }]. `script` means a classic
+// script: modules have their own scope, so they're checked like server files.
 const assetsOf = (page, html) => [...html.matchAll(/<(script|link|img)\b[^>]*?\s(?:src|href)="(?!https?:|data:)([^"?#]+)(?:\?v=(\d+))?"/g)]
-  .map(([, tag, path, v]) => ({ file: posix.normalize(posix.join(posix.dirname(page), path)), v, script: tag === "script" }));
+  .map(([all, tag, path, v]) => ({ file: posix.normalize(posix.join(posix.dirname(page), path)), v, script: tag === "script" && !all.includes('type="module"') }));
 
 /* ---------- Syntax ---------- */
 

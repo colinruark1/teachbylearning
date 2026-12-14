@@ -1139,6 +1139,7 @@ body.side-collapsed #collapseBtn svg { transform: scaleX(-1); }
 .challenge__go { flex-shrink: 0; height: 36px; padding: 0 16px; }
 .challenge__label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; color: var(--text-muted); }
 .challenge__title { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.challenge__email { align-self: flex-start; font-size: 13px; }
 .challenge__body { max-width: 70ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .time-tag {
   display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding: 2px 8px; border-radius: 9999px;

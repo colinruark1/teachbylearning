@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="palette.css?v=2" />
-  <link rel="stylesheet" href="styles.css?v=18" />
-  <link rel="stylesheet" href="habits.css?v=8" />
-  <link rel="stylesheet" href="settings.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=19" />
+  <link rel="stylesheet" href="habits.css?v=9" />
+  <link rel="stylesheet" href="settings.css?v=3" />
   <script src="palette-chooser.js?v=2"></script>
 </head>
 <body class="habits-page">
@@ -51,6 +51,11 @@
       <button type="button" class="btn btn--secondary settings__logout" data-logout>Log out</button>
     </section>
 
+    <section class="panel settings__card" id="email-reminders" aria-labelledby="emailTitle">
+      <h2 class="panel__title" id="emailTitle">Email reminders</h2>
+      <div id="emailBox"><p class="muted">Loading…</p></div>
+    </section>
+
     <section class="panel settings__card" aria-labelledby="tfaTitle">
       <h2 class="panel__title" id="tfaTitle">Two-factor authentication</h2>
       <div id="tfa"><p class="muted">Loading…</p></div>
@@ -61,6 +66,7 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
   <script src="../auth-client.js?v=2"></script>
-  <script src="settings.js?v=1"></script>
+  <script src="email-reminders.js?v=1"></script>
+  <script src="settings.js?v=2"></script>
 </body>
 </html>

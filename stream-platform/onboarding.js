@@ -1,5 +1,5 @@
 // Onboarding: 1) pick the habits to practice, 2) write a commitment statement for each
-// (parsed into days + time for the reminder bot), 3) connect a phone for reminders.
+// (parsed into days + time for the reminder bot), 3) turn on reminders, by email or phone.
 // New accounts land here from auth-guard.js until POST /api/me/onboarding succeeds.
 // Revisiting the page edits the existing commitments.
 
@@ -24,6 +24,7 @@ const state = {
   selected: new Set(),      // habit ids, in HABITS order when rendered
   drafts: {},               // habitId → { statement, days, time, remindBefore, touchedDays, touchedTime }
   phone: { configured: false, phone: null, verified: false, pending: false },
+  email: { configured: false, running: false, commitments: false, challenges: [] },
   editing: false,
 };
 
@@ -82,11 +83,15 @@ function renderSkills() {
 
 /* ---------- Step 2: commitments ---------- */
 
-// Automatic reminders aren't running yet, so the card says so instead of promising a message
-// ("We'll message you … before you …"). Put that back when reminders are live.
+// Only promise reminders when they'd really go out: there's a way to send them, and the scheduler is
+// calling POST /api/reminders (`running`, lib/email-reminders.js).
+const remindersLive = () => state.email.running && (state.email.configured || state.phone.configured);
+
 function previewText(d) {
   if (!d.days.length) return "Pick at least one day so we know when to check in.";
-  return "Automatic Reminders not yet established. Consider a repeating alarm on your phone!";
+  if (!remindersLive()) return "Automatic Reminders not yet established. Consider a repeating alarm on your phone!";
+  if (!d.time) return "Pick a time.";
+  return `Reminder at <b>${fmtTime(minusMinutes(d.time, d.remindBefore))}</b>, ${fmtDays(d.days)}. Turn reminders on in the next step.`;
 }
 
 function commitCard(h) {
@@ -114,7 +119,7 @@ function commitCard(h) {
         </label>
         <label class="commit__field">
           <span class="ob-label">Remind me</span>
-          <select class="field" data-k="remindBefore" disabled title="Automatic reminders aren't set up yet">
+          <select class="field" data-k="remindBefore" ${remindersLive() ? "" : `disabled title="Automatic reminders aren't set up yet"`}>
             ${REMIND_OPTIONS.map(([v, l]) => `<option value="${v}" ${v === d.remindBefore ? "selected" : ""}>${l}</option>`).join("")}
           </select>
         </label>
@@ -218,32 +223,39 @@ function samplePing() {
 
 function renderReminders() {
   const p = state.phone;
-  const ready = !p.configured || p.verified;
+  const ready = () => !state.phone.configured || state.phone.verified || state.email.commitments || state.email.challenges.length > 0;
+  // With email available, don't also show a box saying phone reminders are off.
+  const showPhone = p.configured || !state.email.configured;
   main.innerHTML = `
     <section class="ob__step">
       <p class="eyebrow">Step 3 of 3</p>
       <h1 class="ob__title">Let us hold you to it.</h1>
-      <p class="ob__sub">We'll message you${state.phone.channel?.label ? ` on ${esc(state.phone.channel.label)}` : ""} before each session,
-        and check in afterward if you haven't logged it. Reply to say you're on your way or to skip a day.</p>
+      <p class="ob__sub">We can remind you before each session, and check in afterward if you haven't logged it. You can change this any time in Settings.</p>
       <div class="ob__reminders">
-        <div class="phone-box" id="phoneBox"></div>
+        <div class="ob__channels">
+          <section ${state.email.configured || !showPhone ? "" : "hidden"}><h2 class="reminders__sub">By email</h2><div id="emailBox"></div></section>
+          <section ${showPhone ? "" : "hidden"}><h2 class="reminders__sub">By phone${p.configured && p.channel?.label ? ` (${esc(p.channel.label)})` : ""}</h2><div class="phone-box" id="phoneBox"></div></section>
+        </div>
         ${samplePing()}
       </div>
       <div class="ob__actions">
         <button type="button" class="btn btn--secondary btn--lg" data-go="2">Back</button>
         <span class="ob__spacer"></span>
-        ${ready ? "" : `<a class="link-btn ob__skip" href="${esc(nextUrl)}">Skip for now</a>`}
-        <a class="btn btn--primary btn--lg" href="${esc(nextUrl)}" ${ready ? "" : "hidden"} id="obFinish">
+        <a class="link-btn ob__skip" href="${esc(nextUrl)}" ${ready() ? "hidden" : ""}>Skip for now</a>
+        <a class="btn btn--primary btn--lg" href="${esc(nextUrl)}" ${ready() ? "" : "hidden"} id="obFinish">
           ${state.editing ? "Done" : "Start my streak"}</a>
       </div>
     </section>`;
+  const syncFinish = () => {
+    $("#obFinish").hidden = !ready();
+    $(".ob__skip", main).hidden = ready();
+  };
+  EmailReminders.mount($("#emailBox"), state.email, (s) => { state.email = s; if (state.step === 3) syncFinish(); });
   bindPhoneForm($("#phoneBox"), () => state.phone, (s) => {
     const wasVerified = state.phone.verified;
     state.phone = s;
     if (s.verified && !wasVerified) toast(s.channel?.replyWindowHours ? `You're connected! One last step: say hi on ${s.channel.label}.` : "You're connected!");
-    const ok = !s.configured || s.verified;
-    $("#obFinish").hidden = !ok;
-    main.querySelector(".ob__skip")?.toggleAttribute("hidden", ok);
+    syncFinish();
   });
 }
 
@@ -314,6 +326,7 @@ main.addEventListener("submit", (e) => { if (e.target.id === "commitForm") saveC
   try {
     const s = await meApi("state");
     state.phone = s.phone;
+    state.email = s.email;
     state.editing = s.user.onboarded;
     for (const c of s.commitments) {
       if (!habitById(c.habit)) continue;

@@ -26,5 +26,7 @@ Object.assign(process.env, {
   BETTER_AUTH_SECRET: "only-for-tests-0123456789-abcdefghij",
   BETTER_AUTH_URL: BASE_URL,
   STORAGE_PROVIDER: "postgres",
+  EMAIL_PROVIDER: "log",
+  CRON_SECRET: "only-for-tests",
   LANGUAGE_DEMO_EMAILS: "demo@example.com",
 });

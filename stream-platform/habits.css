@@ -119,6 +119,12 @@
 .day:hover { border-color: var(--input-border-hover); }
 .day[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
+/* Reminders, on Today and onboarding step 3 */
+.reminders__sub { margin-bottom: 8px; font-size: 15px; font-weight: 700; }
+.reminders__phone { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.reminders__phone .muted { margin-bottom: 10px; }
+.ob__channels { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+
 /* Step 3: reminders */
 .ob__reminders { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; margin-top: 24px; }
 .phone-box { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; }
@@ -129,6 +135,15 @@
 .phone-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .phone-actions .link-btn { padding: 0; }
 .phone-fine { font-size: 12px; }
+.email-box { display: flex; flex-direction: column; gap: 14px; }
+.email-box [data-email-notice]:empty, .email-box .ob__err:empty { display: none; }
+.email-box__tick { display: flex; align-items: flex-start; gap: 8px; line-height: 1.45; cursor: pointer; }
+.email-box__tick input { flex-shrink: 0; width: 16px; height: 16px; margin-top: 3px; accent-color: var(--accent); }
+.email-box__group { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.email-box__group legend { padding: 0; font-weight: 700; }
+.email-box__group p { margin: 0; }
+.email-box__list { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.email-box__time { align-self: flex-start; }
 .say-hi { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 14px; border-radius: 8px; background: var(--bg); border: 1px dashed var(--input-border); }
 .btn--wa { background: var(--wa); color: var(--on-color); }
 .btn--wa:hover { background: var(--wa-hover); }

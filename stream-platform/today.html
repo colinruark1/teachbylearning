@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="palette.css?v=2" />
-  <link rel="stylesheet" href="styles.css?v=18" />
-  <link rel="stylesheet" href="habits.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=19" />
+  <link rel="stylesheet" href="habits.css?v=9" />
   <script src="palette-chooser.js?v=2"></script>
 </head>
 <body class="habits-page">
@@ -57,9 +57,13 @@
 
       <aside class="today__aside">
         <section class="panel" aria-labelledby="remindTitle">
-          <h2 class="panel__title" id="remindTitle">Reminders</h2>
-          <p class="muted">A message before each session, and a check-in afterward if you haven't logged it.</p>
-          <div class="phone-box" id="phonePanel"></div>
+          <h2 class="panel__title" id="remindTitle">Email reminders</h2>
+          <div id="emailPanel"></div>
+          <div class="reminders__phone" id="phoneSection">
+            <h3 class="reminders__sub">By phone</h3>
+            <p class="muted">A message before each session, and a check-in afterward if you haven't logged it.</p>
+            <div class="phone-box" id="phonePanel"></div>
+          </div>
         </section>
         <section class="panel" aria-labelledby="commitTitle">
           <h2 class="panel__title" id="commitTitle">Your commitments</h2>
@@ -78,6 +82,7 @@
   <script src="ocr.js?v=1"></script>
   <script src="audience.js?v=1"></script>
   <script src="habits.js?v=12"></script>
-  <script src="today.js?v=13"></script>
+  <script src="email-reminders.js?v=1"></script>
+  <script src="today.js?v=14"></script>
 </body>
 </html>

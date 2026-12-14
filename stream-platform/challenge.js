@@ -75,6 +75,7 @@ function challengeHTML(s) {
       <p class="challenge__label">Today's challenge ${timeTag(totalMinutes(c.steps))}</p>
       <h2 class="challenge__title" id="challengeTitle">${esc(c.title)}</h2>
       ${c.body ? `<p class="challenge__body">${esc(c.body)}</p>` : ""}
+      <a class="link-btn challenge__email" href="settings.html#email-reminders">Get daily challenges by email</a>
     </div>
     ${done
       ? `<a class="btn btn--secondary challenge__go" href="#post=${done}">Done ✓ See your response</a>`

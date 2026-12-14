@@ -1,4 +1,4 @@
-// Settings (settings.html): account details and optional two-factor authentication.
+// Settings (settings.html): account details, email reminders (email-reminders.js) and optional two-factor authentication.
 // Two-factor uses Better Auth's twoFactor plugin through ../auth-client.js:
 //   off → enable2fa(password) → scan QR / save backup codes → verifyTotp(code) → on
 //   on  → newBackupCodes(password) | disable2fa(password)
@@ -132,3 +132,17 @@ box.addEventListener("click", (e) => {
 });
 
 refresh().catch((e) => { box.innerHTML = `<p class="muted">Couldn't load your account. ${esc(e.message)}</p>`; });
+
+/* ---------- Email reminders ---------- */
+
+const emailBox = $("#emailBox");
+EmailReminders.load().then((s) => EmailReminders.mount(emailBox, s))
+  .catch((e) => { emailBox.innerHTML = `<p class="muted">Couldn't load your email reminders. ${esc(e.message)}</p>`; })
+  .finally(() => {
+    // Back from the link in the confirmation email (?email=confirmed, plus &error=… if it failed).
+    const params = new URLSearchParams(location.search);
+    if (!params.has("email")) return;
+    toast(params.has("error") ? "That link has expired or doesn't work. Send a new one below." : "Your email is confirmed.");
+    history.replaceState(null, "", location.pathname);
+    $("#email-reminders").scrollIntoView();
+  });

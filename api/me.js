@@ -1,6 +1,6 @@
 // Signed-in user's habit data. vercel.json rewrites /api/me/<path> to /api/me?__path=<path>.
 //
-//   GET    /api/me/state            commitments, recent check-ins, streak days, text-reminder status
+//   GET    /api/me/state            commitments, recent check-ins, streak days, phone and email reminder status
 //   POST   /api/me/onboarding       save chosen habits + commitments; marks onboarding done
 //   POST   /api/me/checkins         log a session: proof (photos may carry a transcript, and a watermarked
 //                                   photo its clean `original`), details, reflection
@@ -11,6 +11,9 @@
 //   POST   /api/me/phone            { phone } → sends a verification code (via lib/messaging)
 //   POST   /api/me/phone/verify     { code } → turns phone reminders on
 //   DELETE /api/me/phone            turn phone reminders off
+//   GET    /api/me/email            email reminder settings (lib/email-reminders.js)
+//   POST   /api/me/email            { commitments, challenges, challengeTime, timezone } → saves them
+//   POST   /api/me/email/confirm    sends the confirmation link again
 //   GET    /api/me/demo/spanish     the Learn a Language demo script (lib/language-demo.js); demo accounts only
 import { HttpError, bad, json, str, requireUser, readBody, handler, fileResponse, jpegFromDataUrl } from "../lib/http.js";
 import { randomUUID } from "node:crypto";
@@ -20,6 +23,7 @@ import { isHabit, isTimeZone } from "../lib/habits.js";
 import { isCommunity } from "../lib/communities.js";
 import { phone as channel, toE164 } from "../lib/messaging/index.js";
 import { startVerification, confirmVerification, windowOpen } from "../lib/bot.js";
+import { emailStatus, saveEmailReminders, resendConfirmation } from "../lib/email-reminders.js";
 import { canSeeLanguageDemo } from "../lib/admin.js";
 import { spanishScript } from "../lib/language-demo.js";
 
@@ -44,7 +48,7 @@ async function phoneStatus(userId) {
 }
 
 async function getState(user) {
-  const [commitments, checkins, days, phone] = await Promise.all([
+  const [commitments, checkins, days, phone, email] = await Promise.all([
     pool.query(
       `select habit, statement, days, to_char(time_local, 'HH24:MI') as time, timezone,
               remind_before_min as "remindBefore", community
@@ -63,6 +67,7 @@ async function getState(user) {
       `select distinct day from habit_checkin
        where user_id = $1 and day > current_date - 400 order by day desc`, [user.id]),
     phoneStatus(user.id),
+    emailStatus(user.id),
   ]);
   return {
     user: { name: user.name, onboarded: Boolean(user.onboardedAt) },
@@ -70,6 +75,7 @@ async function getState(user) {
     checkins: checkins.rows,
     activeDays: days.rows.map((r) => r.day),
     phone,
+    email,
   };
 }
 
@@ -299,6 +305,9 @@ async function route(request, path) {
   if (path === "phone" && m === "POST") return json(await addPhone(user, body));
   if (path === "phone" && m === "DELETE") return json(await removePhone(user));
   if (path === "phone/verify" && m === "POST") return json(await verifyPhone(user, body));
+  if (path === "email" && m === "GET") return json(await emailStatus(user.id));
+  if (path === "email" && m === "POST") return json(await saveEmailReminders(request, user, body));
+  if (path === "email/confirm" && m === "POST") return json(await resendConfirmation(request, user));
   if (path === "demo/spanish" && m === "GET") {
     if (!canSeeLanguageDemo(user)) throw new HttpError(404, "Not found.");
     return json(await spanishScript());

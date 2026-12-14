@@ -31,15 +31,17 @@ Most files open with a comment explaining their routes, rules and flow; read it 
 - Deploys don't run migrations. After changing `lib/schema.sql`, run `npm run migrate` against that deploy's `DATABASE_URL`; until then the API answers 503.
 - Neon needs its pooled (`-pooler`) connection string.
 - Preview deploys ignore `BETTER_AUTH_URL` and use the branch URL. The other env vars must be enabled for Preview too.
+- Email reminders need `RESEND_API_KEY` and `EMAIL_FROM`, a sender on a domain verified at resend.com/domains.
 - Webhooks: run `npm run messaging:webhook` and `npm run strava:webhook` once with `BETTER_AUTH_URL` set to the deployed origin, set the values they print, then redeploy.
-- Reminders need something to `POST /api/reminders` every 1–5 minutes with `Authorization: Bearer $CRON_SECRET` (cron-job.org or `.github/workflows/reminders.yml`); Vercel Hobby cron is only daily. They aren't live yet, and onboarding says so (`previewText` in `onboarding.js`).
+- Reminders need something to `POST /api/reminders` every 1–5 minutes with `Authorization: Bearer $CRON_SECRET` (cron-job.org or `.github/workflows/reminders.yml`); Vercel Hobby cron is only daily. Onboarding only promises reminders once those calls are arriving (`remindersLive` in `onboarding.js`).
 - Vercel serves every repo file publicly, so never commit anything private, even in a `.md`. `vercel` deploys from your machine ignore `.gitignore`, so private untracked files must also be in `.vercelignore`.
 
 ## How it fits together
 
 - **API requests**: `vercel.json` rewrites `/api/<name>/<path>` to the single function `api/<name>.js`, which routes on `__path`. Wrap routers in `handler` from `lib/http.js` and throw `HttpError` / `bad()`; the client shows the `message`. A new top-level API with sub-paths needs its own rewrite. Groups and invites have no function of their own: `api/communities.js` routes them to `lib/groups.js`. `api/inbound.js` and `api/reminders.js` are called by outside services, not the browser, so they skip `handler` and check a signature or secret instead.
 - **Sign-in**: `index.html` dialog → `auth-client.js` → `api/auth.js` (Better Auth, configured in `lib/auth.js`) → httpOnly cookie. On app pages, `auth-guard.js` checks the session, sends users without `onboardedAt` to `onboarding.html`, sets `window.currentUser` and fills in the nav. If the check itself fails (network or server error) it shows a "Can't connect" screen instead of sending people to log in. Extra session fields (`isAdmin`, `adminNeeds2fa`, `languageDemo`) come from `customSession` in `lib/auth.js`.
-- **Core data flow**: onboarding saves one `habit_commitment` per habit → Today logs a `habit_checkin` with proof (`api/me.js`) → sharing it creates a `community_post` (`api/communities.js`), which is deleted with the check-in. `lib/reminders.js` reads the commitments to decide who to nudge, and `lib/bot.js` sends the messages and handles replies.
+- **Core data flow**: onboarding saves one `habit_commitment` per habit → Today logs a `habit_checkin` with proof (`api/me.js`) → sharing it creates a `community_post` (`api/communities.js`), which is deleted with the check-in. `lib/reminders.js` reads the commitments to decide who to nudge; `lib/bot.js` sends the phone messages and handles replies, and `lib/emails.js` holds the words of each email (`lib/email-layout.js` the design).
+- **Email reminders**: opt-in per member, for commitments and for each community's daily challenge (`lib/email-reminders.js`, `email_reminder`). Nothing is sent until the address is confirmed through Better Auth's `emailVerified`. `api/unsubscribe.js` works from a signed link, without logging in.
 - **Communities page**: `communities.js` routes by URL hash and calls into `groups.js` for group and invite pages and `challenge.js` for daily challenges.
 - **Daily challenges**: admins write one with timed sections → members run it at `#challenge=<skill>` (progress is kept in localStorage) → submitting creates a `community_post` (`challenge`, `challenge_day`) and a `habit_checkin` (`proof_type` `challenge`) together. The check-in's `habit` is `challenge` when it matches no commitment, so don't assume every check-in's habit is in `HABITS`.
 
@@ -48,7 +50,7 @@ Most files open with a comment explaining their routes, rules and flow; read it 
 - **Colors**: every color is a token in `stream-platform/palette.css`, loaded first on every page. No literal colors in other CSS or JS; add a token. Per-item colors are set inline as `--hue:N`. The palette chooser (Alt+P) only appears on localhost.
 - **Cache busting**: pages load scripts and styles as `file.js?v=N`. When you change one, set the same new `N` on every page that loads it. Find them with `grep -n 'styles.css?v=' *.html stream-platform/*.html`; the landing pages load `styles.css`, `palette.css` and others from `stream-platform/` too.
 - **Escaping**: pages render with template literals into `innerHTML`, so wrap all user text in `esc()`.
-- **Script globals**: scripts share one global scope. `habits.js`, `communities.js`, `settings.js` and `language.js` each declare `esc`, so never load two of them on the same page. `skills.js` must not declare `$`. `audience.js` declares only `Audience`. `groups.js` and `challenge.js` load before `communities.js`.
+- **Script globals**: scripts share one global scope. `habits.js`, `communities.js`, `settings.js` and `language.js` each declare `esc`, so never load two of them on the same page. `skills.js` must not declare `$`. `audience.js` declares only `Audience`, and `email-reminders.js` only `EmailReminders`. `groups.js` and `challenge.js` load before `communities.js`.
 - **Dates**: a habit day is the user's local calendar date, not UTC. `lib/db.js` returns `DATE` columns as `"YYYY-MM-DD"` strings; don't turn them into JS `Date`s, which can shift the day.
 - **No fake data**: no demo users, posts, counts or votes, except on pages limited to demo accounts (see Demos below). `LIVE_STREAMS` stays empty until streaming has a backend.
 - **Dates**: days are plain `YYYY-MM-DD` strings in the user's time zone, and `lib/db.js` returns `DATE` columns that way. Don't convert them through `Date` at local midnight, which shifts the day.
@@ -63,7 +65,7 @@ Most files open with a comment explaining their routes, rules and flow; read it 
 - Community ids and subtopics: `SKILLS` in `stream-platform/skills.js` ↔ `lib/communities.js`. A new `SKILLS` entry opens a community.
 - Habit ids and default community: `stream-platform/habits.js` (UI) ↔ `lib/habits.js` (server, bot copy).
 - The `better-auth` version in `package.json` ↔ the `auth@` version in its `migrate` script.
-- Communities with daily challenges: `challenges: true` in `SKILLS` ↔ `CHALLENGE_COMMUNITIES` in `lib/challenges.js`.
+- Communities with daily challenges: `challenges: true` in `SKILLS` ↔ `CHALLENGE_NAMES` in `lib/communities.js`.
 - Any new column holding a stored file: add it to `lib/storage/kinds.js`.
 - New data collection or providers: update `privacy.html`. `.fill-in` spans there and in `terms.html` are details still to fill in.
 - `KNOWN_GAPS` in `api/admin.js` lists stand-ins; update it as they get real backends.

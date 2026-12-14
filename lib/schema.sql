@@ -257,3 +257,18 @@ create unique index if not exists community_post_challenge
 -- storage; a file belongs to one post.
 alter table community_post_media add column if not exists kind text not null default 'photo';
 create unique index if not exists community_post_media_video on community_post_media (ref) where kind = 'video';
+
+
+-- Email reminders (lib/email-reminders.js), all off until the member turns them on. They go to the
+-- account's address, and only once "user"."emailVerified" is true.
+create table if not exists email_reminder (
+  user_id           text primary key references "user"(id) on delete cascade,
+  commitments       boolean not null default false,        -- reminders and follow-ups for their commitments
+  challenges        text[] not null default '{}',          -- communities whose daily challenge they want emailed
+  challenge_time    time not null default '09:00',         -- when, in `timezone`
+  timezone          text not null,                         -- IANA zone, e.g. America/New_York
+  last_challenge_on date,                                  -- local date of the last challenge email
+  confirm_sent_at   timestamptz,                           -- when the last confirmation link went out
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now()
+);

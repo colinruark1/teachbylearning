@@ -5,6 +5,8 @@
 .settings__card { margin-bottom: 16px; padding: 18px; }
 .settings__card p { margin: 0 0 10px; line-height: 1.5; }
 
+#email-reminders { scroll-margin-top: calc(var(--nav-h) + 16px); }
+
 .settings__facts { margin: 0; display: grid; gap: 8px; }
 .settings__facts div { display: flex; gap: 12px; }
 .settings__facts dt { width: 70px; color: var(--text-muted); }

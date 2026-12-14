@@ -516,6 +516,9 @@ document.addEventListener("submit", async (e) => {
     return;
   }
   renderAll();
+  EmailReminders.mount($("#emailPanel"), data.email);
+  // With email available, don't also show a box saying phone reminders are off.
+  $("#phoneSection").hidden = data.email.configured && !data.phone.configured;
   bindPhoneForm($("#phonePanel"), () => data.phone, (s) => {
     if (s.verified && !data.phone.verified) toast(s.channel?.replyWindowHours ? `You're connected! One last step: say hi on ${s.channel.label}.` : "You're connected!");
     data.phone = s;

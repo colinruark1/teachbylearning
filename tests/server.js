@@ -2,6 +2,7 @@
 // migrates the test database, then serves the static files and the api/ functions, applying the
 // rewrites in vercel.json. Playwright starts it (playwright.config.js).
 import { PORT, BASE_URL } from "./env.js"; // first: it sets the environment the app reads
+import { control as stripeControl } from "./fake-stripe.js";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { readFile, readdir } from "node:fs/promises";
@@ -73,6 +74,12 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url, BASE_URL);
     rewrite(url);
+    if (url.pathname.startsWith("/__stripe/")) {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      res.end(await stripeControl(url.pathname.slice("/__stripe/".length), JSON.parse(body)).text());
+      return;
+    }
     const out = api[url.pathname] ? await callApi(req, url) : await staticFile(url.pathname);
     for (const [k, v] of out.headers) if (k !== "set-cookie") res.setHeader(k, v);
     const cookies = out.headers.getSetCookie();

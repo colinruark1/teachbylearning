@@ -10,6 +10,7 @@
     "storage:setup": "node scripts/storage-setup.js",
     "storage:migrate": "node scripts/storage-migrate.js",
     "strava:webhook": "node scripts/strava-webhook.js",
+    "stripe:webhook": "node scripts/stripe-webhook.js",
     "check": "node tests/check.js",
     "test": "playwright test"
   },

@@ -14,6 +14,12 @@
 //   GET    /api/me/email            email reminder settings (lib/email-reminders.js)
 //   POST   /api/me/email            { commitments, challenges, challengeTime, timezone } → saves them
 //   POST   /api/me/email/confirm    sends the confirmation link again
+//   POST   /api/me/email/subscribe  → { url } of the payment page (lib/email-subscription.js). The other
+//                                   /api/me/email calls all return the email settings
+//   POST   /api/me/email/subscribed after paying: reads the new subscription from Stripe
+//   POST   /api/me/email/cancel     stops the subscription renewing
+//   POST   /api/me/email/resume     undoes that, until the paid month is over
+//   POST   /api/me/email/pay        → { url } to pay for a renewal that failed
 //   GET    /api/me/demo/spanish     the Learn a Language demo script (lib/language-demo.js); demo accounts only
 import { HttpError, bad, json, str, requireUser, readBody, handler, fileResponse, jpegFromDataUrl } from "../lib/http.js";
 import { randomUUID } from "node:crypto";
@@ -23,7 +29,8 @@ import { isHabit, isTimeZone } from "../lib/habits.js";
 import { isCommunity } from "../lib/communities.js";
 import { phone as channel, toE164 } from "../lib/messaging/index.js";
 import { startVerification, confirmVerification, windowOpen } from "../lib/bot.js";
-import { emailStatus, saveEmailReminders, resendConfirmation } from "../lib/email-reminders.js";
+import { emailStatus, saveEmailReminders, resendConfirmation, subscribe, subscribed } from "../lib/email-reminders.js";
+import { cancelSubscription, resumeSubscription, payInvoice } from "../lib/email-subscription.js";
 import { canSeeLanguageDemo } from "../lib/admin.js";
 import { spanishScript } from "../lib/language-demo.js";
 
@@ -308,6 +315,14 @@ async function route(request, path) {
   if (path === "email" && m === "GET") return json(await emailStatus(user.id));
   if (path === "email" && m === "POST") return json(await saveEmailReminders(request, user, body));
   if (path === "email/confirm" && m === "POST") return json(await resendConfirmation(request, user));
+  if (path === "email/subscribe" && m === "POST") return json(await subscribe(user));
+  if (path === "email/subscribed" && m === "POST") return json(await subscribed(request, user));
+  if (path === "email/cancel" && m === "POST") { await cancelSubscription(user.id); return json(await emailStatus(user.id)); }
+  if (path === "email/resume" && m === "POST") { await resumeSubscription(user.id); return json(await emailStatus(user.id)); }
+  if (path === "email/pay" && m === "POST") {
+    const { url } = await payInvoice(user.id);
+    return json(url ? { url } : await emailStatus(user.id));
+  }
   if (path === "demo/spanish" && m === "GET") {
     if (!canSeeLanguageDemo(user)) throw new HttpError(404, "Not found.");
     return json(await spanishScript());

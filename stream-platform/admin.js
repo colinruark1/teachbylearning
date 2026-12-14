@@ -1,6 +1,6 @@
-// Admin dashboard: daily challenges for the communities that have them, signed-up users with
-// ways to reach them (email, phone), and the health of each API/integration.
-// Data from /api/admin/overview and /api/admin/challenges (api/admin.js), admins only.
+// Admin dashboard: daily challenges for the communities that have them, who pays for email reminders
+// and the price, signed-up users with ways to reach them (email, phone), and the health of each
+// API/integration. Data from /api/admin/overview, /challenges and /subscriptions (api/admin.js), admins only.
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -328,6 +328,58 @@ $("#challengeForms").addEventListener("click", async (e) => {
 
 window.addEventListener("beforeunload", (e) => { if (challengeDrafts.size) e.preventDefault(); });
 
+/* ---------- Email reminder subscriptions ---------- */
+
+const usd = (cents) => `$${(cents / 100).toFixed(2)}`;
+
+function subRow(s) {
+  const status = !s.paid ? `<span class="pill pill--bad">Payment failed</span>`
+    : s.ending ? `<span class="pill pill--rest">Canceled</span>` : `<span class="pill pill--done">Paying</span>`;
+  const next = !s.paid ? "Reminders are paused" : s.ending ? `None. Ends ${fmtDate(s.periodEnd)}` : fmtDate(s.periodEnd);
+  return `<tr>
+    <td data-label="Subscriber"><div class="contact-cell"><b>${esc(s.name || "—")}</b>
+      <span class="contact"><a class="contact--email" href="mailto:${esc(s.email)}">${esc(s.email)}</a></span></div></td>
+    <td data-label="Pays">${usd(s.cents)}/month</td>
+    <td data-label="Status">${status}</td>
+    <td data-label="Since">${fmtDate(s.startedAt)}</td>
+    <td data-label="Next payment">${next}<br /><a class="contact--email" href="${esc(s.stripeUrl)}" target="_blank" rel="noopener">View in Stripe</a></td>
+  </tr>`;
+}
+
+function renderSubscriptions({ price, available, testMode, subscribers }) {
+  const paying = subscribers.filter((s) => s.paid && !s.ending);
+  $("#subsSummary").textContent = `${!available ? "Stripe isn't set up, so nobody can subscribe. " : testMode ? "Stripe test mode, no real money. " : ""
+    }${paying.length} paying, ${usd(paying.reduce((sum, s) => sum + s.cents, 0))} a month`;
+  const form = $("#priceForm");
+  form.amount.value = (price / 100).toFixed(2);
+  form.amount.disabled = form.querySelector("[type=submit]").disabled = false;
+  $("#subRows").innerHTML = subscribers.map(subRow).join("")
+    || `<tr><td colspan="5"><p class="empty">Nobody has subscribed yet.</p></td></tr>`;
+}
+
+async function loadSubscriptions() {
+  try {
+    renderSubscriptions(await adminApi("subscriptions"));
+  } catch (e) {
+    $("#subRows").innerHTML = `<tr><td colspan="5"><p class="empty">Couldn't load the subscriptions. ${esc(e.message)}</p></td></tr>`;
+  }
+}
+
+$("#priceForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const btn = form.querySelector("[type=submit]");
+  btn.disabled = true;
+  try {
+    const out = await adminApi("subscriptions/price", { method: "POST", body: { amount: Number(form.amount.value) } });
+    renderSubscriptions(out);
+    toast(`New subscribers will pay ${usd(out.price)} a month.`);
+  } catch (ex) {
+    toast(ex.message);
+    btn.disabled = false;
+  }
+});
+
 /* ---------- Load + events ---------- */
 
 async function load() {
@@ -347,7 +399,7 @@ async function load() {
   }
 }
 
-$("#refreshBtn").addEventListener("click", () => { load(); loadChallenges(); });
+$("#refreshBtn").addEventListener("click", () => { load(); loadChallenges(); loadSubscriptions(); });
 $("#rangeSel").addEventListener("change", renderUsers);
 $("#searchInput").addEventListener("input", renderUsers);
 
@@ -398,3 +450,4 @@ $("#userRows").addEventListener("submit", async (e) => {
 
 load();
 loadChallenges();
+loadSubscriptions();

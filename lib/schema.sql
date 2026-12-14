@@ -272,3 +272,30 @@ create table if not exists email_reminder (
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()
 );
+
+-- Settings admins change on the dashboard, e.g. email_reminders_cents (lib/email-subscription.js).
+create table if not exists app_setting (
+  key        text primary key,
+  value      jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+-- The monthly subscription that email reminders need (lib/email-subscription.js). A copy of what
+-- Stripe holds, refreshed by its webhook. Test and live payments are kept apart, because preview
+-- deploys (test key) can share this database with production (live key).
+create table if not exists email_subscription (
+  user_id             text not null references "user"(id) on delete cascade,
+  livemode            boolean not null,
+  customer_id         text,
+  subscription_id     text,
+  status              text,                     -- Stripe's: active, past_due, canceled, …; null until they first pay
+  cents               integer,                  -- what they pay each month, which a later price change doesn't touch
+  period_end          timestamptz,              -- paid up to here
+  ending              boolean not null default false, -- canceled: stops at period_end instead of renewing
+  cancel_requested_at timestamptz,              -- they canceled, but Stripe hasn't confirmed it yet
+  checkout_id         text,                     -- their last Stripe Checkout session
+  started_at          timestamptz,
+  checked_at          timestamptz,              -- when lib/reminders.js last re-read it from Stripe
+  updated_at          timestamptz not null default now(),
+  primary key (user_id, livemode)
+);

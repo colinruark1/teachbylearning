@@ -136,13 +136,22 @@ refresh().catch((e) => { box.innerHTML = `<p class="muted">Couldn't load your ac
 /* ---------- Email reminders ---------- */
 
 const emailBox = $("#emailBox");
-EmailReminders.load().then((s) => EmailReminders.mount(emailBox, s))
+const params = new URLSearchParams(location.search);
+// Back from paying (?subscribed=1, the success_url in lib/email-subscription.js).
+const justPaid = params.has("subscribed");
+(justPaid ? EmailReminders.subscribed().catch(() => EmailReminders.load()) : EmailReminders.load())
+  .then((s) => {
+    EmailReminders.mount(emailBox, s);
+    if (justPaid) {
+      toast(!s.subscription.paid ? "Your payment is still going through. Reload in a minute."
+        : s.commitments || s.challenges.length ? "You're subscribed." : "You're subscribed. Now pick your reminders.");
+    }
+  })
   .catch((e) => { emailBox.innerHTML = `<p class="muted">Couldn't load your email reminders. ${esc(e.message)}</p>`; })
   .finally(() => {
     // Back from the link in the confirmation email (?email=confirmed, plus &error=… if it failed).
-    const params = new URLSearchParams(location.search);
-    if (!params.has("email")) return;
-    toast(params.has("error") ? "That link has expired or doesn't work. Send a new one below." : "Your email is confirmed.");
+    if (!params.has("email") && !justPaid) return;
+    if (params.has("email")) toast(params.has("error") ? "That link has expired or doesn't work. Send a new one below." : "Your email is confirmed.");
     history.replaceState(null, "", location.pathname);
     $("#email-reminders").scrollIntoView();
   });

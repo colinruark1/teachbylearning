@@ -25,10 +25,16 @@ async function member(page) {
   return account;
 }
 
+// Gives them a paid-up subscription. Subscribing itself is tested in subscription.spec.js.
+const subscribe = (uid) => pool.query(
+  `insert into email_subscription (user_id, livemode, customer_id, subscription_id, status, cents, period_end, started_at)
+   values ($1, false, 'cus_' || $1, 'sub_' || $1, 'active', 100, now() + interval '20 days', now())`, [uid]);
+
 test.describe.configure({ mode: "serial" }); // the scheduler's counts cover every member
 
 test("members opt in, confirm, get reminders and unsubscribe", async ({ page }) => {
   const { email } = await member(page);
+  await subscribe((await row(email)).uid);
   const { date, minutes } = localNow(TZ);
   await pool.query(`insert into daily_challenge (skill, day, title, steps) values ('writing', $1, 'Describe a door', '[{"text":"Write","minutes":10}]')
     on conflict (skill, day) do nothing`, [date]);
@@ -76,7 +82,7 @@ test("members opt in, confirm, get reminders and unsubscribe", async ({ page }) 
     await page.context().clearCookies();
     await page.goto(url);
     expect((await row(email)).commitments).toBe(true);
-    await page.getByRole("button", { name: "Unsubscribe" }).click();
+    await page.getByRole("button", { name: "Unsubscribe and cancel" }).click();
     await expect(page.getByRole("heading", { name: "You're unsubscribed" })).toBeVisible();
     expect(await row(email)).toMatchObject({ commitments: false, challenges: [] });
   });
@@ -85,6 +91,7 @@ test("members opt in, confirm, get reminders and unsubscribe", async ({ page }) 
 test("a challenge that's already done isn't emailed", async ({ page }) => {
   const { email } = await member(page);
   const { uid } = await row(email);
+  await subscribe(uid);
   const { date, minutes } = localNow(TZ);
   await pool.query(`update "user" set "emailVerified" = true where id = $1`, [uid]);
   await pool.query("insert into email_reminder (user_id, challenges, challenge_time, timezone) values ($1, '{writing}', $2, $3)", [uid, clock(minutes), TZ]);

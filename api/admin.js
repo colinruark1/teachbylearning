@@ -7,6 +7,8 @@
 //   GET    /api/admin/challenges             daily challenges from yesterday on (lib/challenges.js)
 //   POST   /api/admin/challenges             { skill, day, title, body, steps: [{ text, minutes }] } → add or replace that day's challenge
 //   DELETE /api/admin/challenges/:skill/:day
+//   GET    /api/admin/subscriptions          email reminder subscribers and the price (lib/email-subscription.js)
+//   POST   /api/admin/subscriptions/price    { amount } in US dollars → the price for new subscribers
 import { HttpError, bad, json, str, requireUser, readBody, handler } from "../lib/http.js";
 import { pool, baseURL } from "../lib/db.js";
 import { phone, email, CannotDeliver } from "../lib/messaging/index.js";
@@ -15,6 +17,8 @@ import { heartbeats } from "../lib/heartbeat.js";
 import { storage } from "../lib/storage/index.js";
 import { KINDS } from "../lib/storage/kinds.js";
 import * as strava from "../lib/strava.js";
+import * as stripe from "../lib/stripe.js";
+import { listSubscriptions, setPrice } from "../lib/email-subscription.js";
 import { upcomingChallenges, saveChallenge, deleteChallenge } from "../lib/challenges.js";
 
 /* ---------- Users ---------- */
@@ -50,7 +54,8 @@ const when = (t) => {
 async function schemaCheck() {
   const tables = ["habit_commitment", "habit_checkin", "phone_link", "webhook_event", "app_heartbeat", "strava_link",
     "community_post", "community_like", "community_comment", "community_post_media",
-    "community_group", "group_member", "group_invite", "group_post", "community_member", "daily_challenge", "email_reminder"];
+    "community_group", "group_member", "group_invite", "group_post", "community_member", "daily_challenge", "email_reminder",
+    "email_subscription", "app_setting"];
   const { rows } = await pool.query(
     `select t, to_regclass(t) is not null as present from unnest($1::text[]) as t`, [tables]);
   const cols = [["user", "onboardedAt"], ["habit_checkin", "proof_storage"], ["habit_checkin", "proof_transcript"], ["habit_commitment", "community"], ["phone_link", "last_inbound_at"],
@@ -148,6 +153,23 @@ async function stravaCheck(hb, schemaOk) {
   };
 }
 
+// Stripe (lib/stripe.js): donations, and the subscription that email reminders need.
+function stripeCheck(hb) {
+  const base = { id: "stripe", name: "Stripe (donations & subscriptions)" };
+  if (!stripe.configured()) {
+    return { ...base, status: "missing", detail: "STRIPE_SECRET_KEY is not set, so nobody can donate or subscribe, and only people who already subscribed get email reminders.",
+      fix: "Copy a key from dashboard.stripe.com/apikeys into STRIPE_SECRET_KEY (see .env.example)." };
+  }
+  const mode = stripe.testMode() ? "Test mode: only test cards work. " : "Live payments. ";
+  if (!process.env.STRIPE_WEBHOOK_SECRET) {
+    return { ...base, status: "warn", detail: `${mode}No webhook, so renewals, failed payments and cancellations made in Stripe show up late.`,
+      fix: "Run `npm run stripe:webhook` with BETTER_AUTH_URL set to the deployed origin, then set STRIPE_WEBHOOK_SECRET." };
+  }
+  const wrongMode = stripe.testMode() && process.env.VERCEL_ENV === "production";
+  return { ...base, status: wrongMode ? "warn" : "ok", detail: `${mode}Last webhook event ${when(hb.stripe_webhook?.at)}.`,
+    fix: wrongMode ? "Set STRIPE_SECRET_KEY to a live key for Production." : undefined };
+}
+
 // Parts of the site that are still stand-ins. Update this list as they get real backends.
 const KNOWN_GAPS = [
   { id: "streams", name: "Community live streams", status: "missing",
@@ -187,7 +209,7 @@ async function health() {
   }
   const schema = await schemaCheck();
   const hb = schema.status === "ok" ? await heartbeats() : {};
-  return [db, schema, authCheck(), ...(await messagingChecks(hb)), ...(await storageChecks()), cronCheck(hb), await stravaCheck(hb, schema.status === "ok"), ...KNOWN_GAPS];
+  return [db, schema, authCheck(), ...(await messagingChecks(hb)), ...(await storageChecks()), cronCheck(hb), await stravaCheck(hb, schema.status === "ok"), stripeCheck(hb), ...KNOWN_GAPS];
 }
 
 /* ---------- Actions ---------- */
@@ -251,6 +273,12 @@ async function route(request, path) {
   if (path === "email" && m === "POST") return json(await sendEmail(user, body));
   if (path === "challenges" && m === "GET") return json({ challenges: await upcomingChallenges() });
   if (path === "challenges" && m === "POST") return json(await saveChallenge(user, body));
+  if (path === "subscriptions" && m === "GET") return json(await listSubscriptions());
+  if (path === "subscriptions/price" && m === "POST") {
+    const cents = await setPrice(body.amount);
+    console.log(`admin ${user.email} set the email reminder price to ${cents} cents`);
+    return json(await listSubscriptions());
+  }
   const challenge = path.match(/^challenges\/([\w-]+)\/([\d-]+)$/);
   if (challenge && m === "DELETE") return json(await deleteChallenge(challenge[1], challenge[2]));
   throw new HttpError(404, "Not found.");

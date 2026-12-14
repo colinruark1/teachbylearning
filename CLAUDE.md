@@ -23,6 +23,7 @@ Most files open with a comment explaining their routes, rules and flow; read it 
 - `npm run check` (seconds): syntax, globals declared twice on a page, `?v=N` versions, literal colors, image sizes. `CHECK_BASE=Community npm run check` also finds changed files whose `N` wasn't raised.
 - `npm test`: Playwright against the real app, served by `tests/server.js` with a throwaway Postgres. It ignores `.env.local` and refuses any database that isn't on localhost. Once: `npx playwright install chromium`, and start a database with `docker run -d --name tbl-test -e POSTGRES_PASSWORD=postgres -p 54329:5432 postgres:17` (or set `TEST_DATABASE_URL`).
 - `.github/workflows/tests.yml` runs both on every pull request.
+- Stripe is faked in memory by `tests/fake-stripe.js`; a new Stripe call needs adding there.
 - Import `test` from `tests/fixtures.js`: it stubs outside services and fails on uncaught page errors.
 - A new setting must be listed in `.env.example`, because the tests clear the variables named there.
 
@@ -32,16 +33,17 @@ Most files open with a comment explaining their routes, rules and flow; read it 
 - Neon needs its pooled (`-pooler`) connection string.
 - Preview deploys ignore `BETTER_AUTH_URL` and use the branch URL. The other env vars must be enabled for Preview too.
 - Email reminders need `RESEND_API_KEY` and `EMAIL_FROM`, a sender on a domain verified at resend.com/domains.
-- Webhooks: run `npm run messaging:webhook` and `npm run strava:webhook` once with `BETTER_AUTH_URL` set to the deployed origin, set the values they print, then redeploy.
+- Webhooks: run `npm run messaging:webhook`, `npm run strava:webhook` and `npm run stripe:webhook` once with `BETTER_AUTH_URL` set to the deployed origin, set the values they print, then redeploy.
 - Reminders need something to `POST /api/reminders` every 1–5 minutes with `Authorization: Bearer $CRON_SECRET` (cron-job.org or `.github/workflows/reminders.yml`); Vercel Hobby cron is only daily. Onboarding only promises reminders once those calls are arriving (`remindersLive` in `onboarding.js`).
 - Vercel serves every repo file publicly, so never commit anything private, even in a `.md`. `vercel` deploys from your machine ignore `.gitignore`, so private untracked files must also be in `.vercelignore`.
 
 ## How it fits together
 
-- **API requests**: `vercel.json` rewrites `/api/<name>/<path>` to the single function `api/<name>.js`, which routes on `__path`. Wrap routers in `handler` from `lib/http.js` and throw `HttpError` / `bad()`; the client shows the `message`. A new top-level API with sub-paths needs its own rewrite. Groups and invites have no function of their own: `api/communities.js` routes them to `lib/groups.js`. `api/inbound.js` and `api/reminders.js` are called by outside services, not the browser, so they skip `handler` and check a signature or secret instead.
+- **API requests**: `vercel.json` rewrites `/api/<name>/<path>` to the single function `api/<name>.js`, which routes on `__path`. Wrap routers in `handler` from `lib/http.js` and throw `HttpError` / `bad()`; the client shows the `message`. A new top-level API with sub-paths needs its own rewrite. Groups and invites have no function of their own: `api/communities.js` routes them to `lib/groups.js`. `api/inbound.js`, `api/reminders.js` and `api/stripe.js` are called by outside services, not the browser, so they skip `handler` and check a signature or secret instead.
 - **Sign-in**: `index.html` dialog → `auth-client.js` → `api/auth.js` (Better Auth, configured in `lib/auth.js`) → httpOnly cookie. On app pages, `auth-guard.js` checks the session, sends users without `onboardedAt` to `onboarding.html`, sets `window.currentUser` and fills in the nav. If the check itself fails (network or server error) it shows a "Can't connect" screen instead of sending people to log in. Extra session fields (`isAdmin`, `adminNeeds2fa`, `languageDemo`) come from `customSession` in `lib/auth.js`.
 - **Core data flow**: onboarding saves one `habit_commitment` per habit → Today logs a `habit_checkin` with proof (`api/me.js`) → sharing it creates a `community_post` (`api/communities.js`), which is deleted with the check-in. `lib/reminders.js` reads the commitments to decide who to nudge; `lib/bot.js` sends the phone messages and handles replies, and `lib/emails.js` holds the words of each email (`lib/email-layout.js` the design).
 - **Email reminders**: opt-in per member, for commitments and for each community's daily challenge (`lib/email-reminders.js`, `email_reminder`). Nothing is sent until the address is confirmed through Better Auth's `emailVerified`. `api/unsubscribe.js` works from a signed link, without logging in.
+- **Email subscription**: reminder emails are only sent to members paying the monthly subscription (`lib/email-subscription.js`, `email_subscription`); without `STRIPE_SECRET_KEY` nobody can subscribe. `paidSql()` is the one check. Stripe is the record and the table a copy, always made by re-reading the subscription from Stripe. Canceling must stay one click, and unsubscribing from an email cancels too. Admins set the price on the dashboard; it applies to new subscribers only. Test and live payments are separate rows, since previews share the production database.
 - **Communities page**: `communities.js` routes by URL hash and calls into `groups.js` for group and invite pages and `challenge.js` for daily challenges.
 - **Daily challenges**: admins write one with timed sections → members run it at `#challenge=<skill>` (progress is kept in localStorage) → submitting creates a `community_post` (`challenge`, `challenge_day`) and a `habit_checkin` (`proof_type` `challenge`) together. The check-in's `habit` is `challenge` when it matches no commitment, so don't assume every check-in's habit is in `HABITS`.
 
@@ -72,6 +74,7 @@ Most files open with a comment explaining their routes, rules and flow; read it 
 
 ## Architecture rules
 
+- **Stripe** calls go through `lib/stripe.js`.
 - **Files** go only through `lib/storage`, and **contacting people** only through `lib/messaging`. Each `index.js` documents the provider contract; add a provider as a new file there, not in app code. If storage is down, photos fall back to Postgres until `npm run storage:migrate` moves them.
 - **Supabase** is only file storage: a private bucket accessed server-side with the secret key. Better Auth isn't Supabase Auth, so there are no RLS policies.
 - **Post visibility**: `visibleSql` in `api/communities.js` is the one check; likes, comments and photos must go through it. Showcases, counts and leaderboards use public posts only.

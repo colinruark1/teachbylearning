@@ -28,5 +28,8 @@ Object.assign(process.env, {
   STORAGE_PROVIDER: "postgres",
   EMAIL_PROVIDER: "log",
   CRON_SECRET: "only-for-tests",
+  STRIPE_SECRET_KEY: "sk_test_only-for-tests", // calls go to tests/fake-stripe.js
+  STRIPE_WEBHOOK_SECRET: "whsec_only-for-tests",
   LANGUAGE_DEMO_EMAILS: "demo@example.com",
+  ADMIN_EMAILS: "admin@example.com",
 });

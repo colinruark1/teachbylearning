@@ -8,6 +8,7 @@ export default defineConfig({
   testDir: "tests",
   forbidOnly: ci,
   retries: ci ? 1 : 0,
+  workers: 1, // the reminder scheduler, price and fake Stripe are shared by every member in the database
   reporter: ci ? [["github"], ["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: BASE_URL,

@@ -24,7 +24,7 @@ const state = {
   selected: new Set(),      // habit ids, in HABITS order when rendered
   drafts: {},               // habitId → { statement, days, time, remindBefore, touchedDays, touchedTime }
   phone: { configured: false, phone: null, verified: false, pending: false },
-  email: { configured: false, running: false, commitments: false, challenges: [] },
+  email: { configured: false, running: false, commitments: false, challenges: [], subscription: { paid: false, available: false } },
   editing: false,
 };
 
@@ -83,9 +83,11 @@ function renderSkills() {
 
 /* ---------- Step 2: commitments ---------- */
 
-// Only promise reminders when they'd really go out: there's a way to send them, and the scheduler is
+// Only promise reminders when they'd really go out: there's a way to send them (email needs the
+// subscription, so they must have it or be able to buy it), and the scheduler is
 // calling POST /api/reminders (`running`, lib/email-reminders.js).
-const remindersLive = () => state.email.running && (state.email.configured || state.phone.configured);
+const remindersLive = () => state.email.running && (state.phone.configured
+  || (state.email.configured && (state.email.subscription.paid || state.email.subscription.available)));
 
 function previewText(d) {
   if (!d.days.length) return "Pick at least one day so we know when to check in.";
@@ -223,7 +225,8 @@ function samplePing() {
 
 function renderReminders() {
   const p = state.phone;
-  const ready = () => !state.phone.configured || state.phone.verified || state.email.commitments || state.email.challenges.length > 0;
+  const ready = () => !state.phone.configured || state.phone.verified
+    || (state.email.subscription.paid && (state.email.commitments || state.email.challenges.length > 0));
   // With email available, don't also show a box saying phone reminders are off.
   const showPhone = p.configured || !state.email.configured;
   main.innerHTML = `

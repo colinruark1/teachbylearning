@@ -144,6 +144,11 @@
 .email-box__group p { margin: 0; }
 .email-box__list { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .email-box__time { align-self: flex-start; }
+.email-plan { flex-wrap: wrap; justify-content: space-between; }
+.email-plan > span { flex: 1 1 220px; line-height: 1.45; }
+.email-plan--bad { background: var(--warn-bg); border-color: var(--warn); }
+.email-plan__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.email-plan__actions:empty { display: none; }
 .say-hi { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 14px; border-radius: 8px; background: var(--bg); border: 1px dashed var(--input-border); }
 .btn--wa { background: var(--wa); color: var(--on-color); }
 .btn--wa:hover { background: var(--wa-hover); }

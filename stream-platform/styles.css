@@ -250,6 +250,9 @@ h2, h3, p { margin: 0; }
   padding: 0 30px 40px;
 }
 
+/* No side nav (communities.html: the Communities tab in the top nav replaces it) */
+.layout--full .main { margin-left: 0; }
+
 /* Collapsed side nav */
 body.side-collapsed .sidenav { width: var(--side-w-collapsed); }
 body.side-collapsed .main { margin-left: var(--side-w-collapsed); }

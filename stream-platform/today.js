@@ -74,7 +74,7 @@ function renderHead() {
 /* ---------- Habit cards + check-in form ---------- */
 
 function draftFor(h) {
-  return (drafts[h.id] ??= { proofType: h.proof.types[0], photo: "", link: "", text: "", details: {}, reflection: "", share: true });
+  return (drafts[h.id] ??= { proofType: h.proof.types[0], photo: "", link: "", text: "", details: {}, reflection: "", share: true, shareNotes: true });
 }
 
 // Handwriting OCR under a proof photo (ocr.js): progress, the transcription in italics,
@@ -176,6 +176,10 @@ function checkinForm(h) {
           <input type="checkbox" data-k="share" ${d.share ? "checked" : ""} />
           <span>Share this in the <a href="${skillHref(community.id)}">${esc(community.name)}</a> community</span>
         </label>
+        <label class="checkin__share">
+          <input type="checkbox" data-k="shareNotes" ${d.shareNotes ? "checked" : ""} />
+          <span>Include my notes when sharing</span>
+        </label>
         ${Audience.html(d.audience, Audience.postable(community.id), community, { legend: "Who can see it" })}` : ""}
       <p class="ob__err" data-err role="alert"></p>
       <div class="checkin__actions">
@@ -254,7 +258,7 @@ function shareHTML(c) {
       : groups ? `Posted to ${groups} (unlisted)` : "Posted as unlisted (link only)";
     return `<p class="log__share muted">${check} <a href="communities.html#post=${c.postId}">${esc(label)}</a></p>`;
   }
-  return s && c.proofType !== "challenge" ? `<button type="button" class="link-btn log__share" data-action="share" data-id="${c.id}">Post to ${esc(s.name)}</button>` : "";
+  return s && c.proofType !== "challenge" ? `<button type="button" class="link-btn log__share" data-action="share" data-id="${c.id}">Post with notes to ${esc(s.name)}</button>` : "";
 }
 
 function logItem(c) {
@@ -484,7 +488,7 @@ document.addEventListener("submit", async (e) => {
     let shared = false, shareError = "";
     if (community) {
       try {
-        const post = await shareCheckin(h, saved, audience);
+        const post = await shareCheckin(h, saved, audience, d.shareNotes);
         Object.assign(saved, { postId: post.id, postVisibility: post.visibility, postGroups: post.groups.map((g) => g.name) });
         shared = true;
         Audience.remember(`habit.${h.id}`, audience);

@@ -106,13 +106,22 @@ function challengeTabHTML(s, posts) {
     </section>`).join("");
 }
 
-// The challenge and the member's notes, on a response's post card.
+function challengePromptHTML(challenge) {
+  return `<details class="challenge-notes">
+    <summary>Daily challenge: ${esc(challenge.title)}</summary>
+    ${challenge.day ? `<p class="muted">${esc(challenge.day)}</p>` : ""}
+    ${challenge.details ? `<p>${esc(challenge.details)}</p>` : ""}
+    ${challenge.steps?.length ? sectionList(challenge.steps) : ""}
+  </details>`;
+}
+
+// Shared notes are open on the post. Private notes are only available to the author.
 function challengeNotesHTML(p) {
   const c = p.challenge;
   const list = (title, items) => items.length ? `<h4>${title}</h4><ul>${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
   const notes = `${c.before ? `<h4>Before starting</h4><p>${esc(c.before)}</p>` : ""}${list("Questions that came to mind", c.questions)}${list("Ideas", c.ideas)}`;
   if (!notes) return "";
-  return `<details class="challenge-notes"><summary>Notes${p.mine && !c.shareNotes ? " (only you see these)" : ""}</summary>${notes}</details>`;
+  return `<details class="challenge-notes" ${c.shareNotes ? "open" : ""}><summary>Challenge notes${p.mine && !c.shareNotes ? " (only you see these)" : ""}</summary>${notes}</details>`;
 }
 
 // ---------- A run: its state, saved in this browser ----------

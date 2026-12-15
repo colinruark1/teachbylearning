@@ -20,7 +20,7 @@
 //                                         watermarked). Sent one at a time, after the post, to stay
 //                                         under the request size limit. Replaces any earlier one.
 //   GET    posts/:id/media/:n/original    author: photo n's clean original
-//   POST   share                          { checkinId, body, visibility, groups } → posts one of your
+//   POST   share                          { checkinId, body, shareNotes, visibility, groups } → posts one of your
 //                                         check-ins to the community its commitment shares to (once)
 // Community membership
 //   GET    members                        { joined: [skill ids], counts: { skill: member count } }
@@ -102,7 +102,7 @@ async function listPosts(user, { id = null, group = null } = {}) {
   const where = id ? `p.id = $2 and ${visibleSql}` : group ? "true" : "(p.visibility = 'public' or p.user_id = $1)";
   const params = [user.id, ...(id ? [id] : group ? [group] : [])];
   const { rows: posts } = await pool.query(
-    `select p.id, p.skill, p.sub, p.kind, p.title, p.body, p.minutes, p.visibility, p.user_id, u.name,
+    `select p.id, p.skill, p.sub, p.kind, p.title, p.body, p.habit_notes as "habitNotes", p.minutes, p.visibility, p.user_id, u.name,
             case when p.user_id = $1 then p.strava end as strava,
             (extract(epoch from p.created_at) * 1000)::float8 as t,
             coalesce(c.proof_type = 'photo', false) as photo,
@@ -110,13 +110,14 @@ async function listPosts(user, { id = null, group = null } = {}) {
             (select count(*) from community_post_media pm where pm.post_id = p.id)::int as photos,
             array(select pm.position::int from community_post_media pm where pm.post_id = p.id and pm.kind = 'video') as videos,
             (select min(pm.position)::int from community_post_media pm where pm.post_id = p.id and pm.kind = 'audio') as audio,
-            p.challenge, p.challenge_day as "challengeDay",
+            p.challenge, p.challenge_day as "challengeDay", dc.body as "challengeBody", dc.steps as "challengeSteps",
             (select count(*) from community_like l where l.post_id = p.id)::int as likes,
             exists (select 1 from community_like l where l.post_id = p.id and l.user_id = $1) as liked,
             ${group ? "gp.pinned_at is not null" : "false"} as pinned
      from community_post p
      join "user" u on u.id = p.user_id
      left join habit_checkin c on c.id = p.checkin_id
+     left join daily_challenge dc on dc.skill = p.skill and dc.day = p.challenge_day
      ${group ? "join group_post gp on gp.post_id = p.id and gp.group_id = $2" : ""}
      where ${where}
      order by ${group ? "gp.pinned_at desc nulls last," : ""} p.created_at desc
@@ -150,7 +151,7 @@ async function listPosts(user, { id = null, group = null } = {}) {
 
   return posts.map((p) => ({
     id: Number(p.id), kind: p.kind, skill: p.skill, sub: p.sub, title: p.title, body: p.body, minutes: p.minutes,
-    visibility: p.visibility, groups: groupsOf[p.id] || [], pinned: p.pinned, strava: p.strava,
+    visibility: p.visibility, groups: groupsOf[p.id] || [], pinned: p.pinned, strava: p.strava, habitNotes: p.habitNotes,
     challenge: challengeOf(p, user), photo: p.photo, photos: p.photos, videos: p.videos, audio: p.audio, transcript: p.transcript,
     user: p.name || "Member", hue: hueFor(p.user_id), mine: p.user_id === user.id, t: p.t,
     likes: p.likes, liked: p.liked, comments: byPost[p.id] || [],
@@ -162,7 +163,12 @@ function challengeOf(p, user) {
   if (!p.challenge) return null;
   const { title, before, questions, ideas, shareNotes, audioSec } = p.challenge;
   const notes = shareNotes || p.user_id === user.id;
-  return { title, day: p.challengeDay, shareNotes, audioSec, before: notes ? before : "", questions: notes ? questions : [], ideas: notes ? ideas : [] };
+  return {
+    title, skill: p.skill, day: p.challengeDay, shareNotes, audioSec,
+    details: p.challenge.details ?? p.challengeBody ?? "",
+    steps: p.challenge.steps ?? p.challengeSteps ?? [],
+    before: notes ? before : "", questions: notes ? questions : [], ideas: notes ? ideas : [],
+  };
 }
 
 async function onePost(user, id) {
@@ -197,6 +203,12 @@ function stravaOf(a) {
   };
 }
 
+const postAudio = (skill, raw) => {
+  if (!raw) return null;
+  if (skill !== "speaking") bad("Audio uploads are for Public Speaking.");
+  return audioFromDataUrl(raw);
+};
+
 async function createPost(user, body) {
   const skill = body?.skill;
   if (!isCommunity(skill)) bad("Unknown community.");
@@ -211,43 +223,101 @@ async function createPost(user, body) {
   if (raw.length > MAX_PHOTOS) bad(`You can attach up to ${MAX_PHOTOS} photos.`);
   const photos = raw.map((d) => jpegFromDataUrl(d));
   const strava = kind === "progress" ? stravaOf(body?.strava) : null;
-  if (kind === "progress" && !text && !photos.length && !strava) bad("Write something or attach a photo or activity.");
+  const audio = kind === "progress" ? postAudio(skill, body?.audio) : null;
+  if (kind === "progress" && !text && !photos.length && !audio && !strava) bad("Write something or attach a photo, audio file or activity.");
   const visibility = visibilityOf(body?.visibility);
   const groupIds = await groups.postableGroups(user, skill, body?.groups);
-  return insertPost(user, { skill, sub, kind, title, text, minutes, visibility, strava }, { photos, groupIds });
+  return insertPost(user, { skill, sub, kind, title, text, minutes, visibility, strava }, { photos, audio, groupIds });
 }
 
-// Saves a post with its photos, video, recording and groups, and (for challenge responses) its
-// check-in, all or nothing. `video`: { provider, ref } of a file that's already uploaded.
-// `audio`: audioFromDataUrl's result.
-async function insertPost(user, p, { photos = [], video = null, audio = null, groupIds = [], checkin = null }) {
-  // Photos go to file storage first; if saving the post fails, they're removed again.
+// One shared draft can create separate, independently visible copies in the same community.
+async function createPostBatch(user, body) {
+  const { skill, batchId, destinations, media } = body || {};
+  if (!isCommunity(skill)) bad("Unknown community.");
+  if (typeof batchId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(batchId)) bad("Missing post draft ID.");
+  if (!Array.isArray(destinations) || !destinations.length || destinations.length > 10) bad("Choose 1 to 10 destinations.");
+  const sub = COMMUNITIES[skill].includes(body.sub) ? body.sub : COMMUNITIES[skill][0];
+  const text = str(body.body, 4000);
+  const minutes = Math.min(1440, Math.max(0, Math.round(Number(body.minutes)) || 0)) || null;
+  const strava = stravaOf(body.strava);
+  const audio = postAudio(skill, body.audio);
+  const photoSets = ["clean", "marked"].map((key) => {
+    const raw = media?.[key] ?? [];
+    if (!Array.isArray(raw) || raw.length > MAX_PHOTOS || raw.length + Number(Boolean(audio)) > MAX_PHOTOS) bad(`You can attach up to ${MAX_PHOTOS} files.`);
+    return raw.map((d) => jpegFromDataUrl(d));
+  });
+  const used = new Set();
+  const entries = destinations.map((d) => {
+    const target = d?.target;
+    const visibility = target === "public" || target === "unlisted" ? target : "private";
+    const groupIds = ["public", "unlisted", "private"].includes(target) ? [] : [toId(target)];
+    const key = groupIds.length ? String(groupIds[0]) : target;
+    if (used.has(key)) bad("Choose each destination once.");
+    used.add(key);
+    const photos = photoSets[d?.watermark === true ? 1 : 0];
+    if (!text && !photos.length && !audio && !strava) bad("Add content for every destination.");
+    return { post: { skill, sub, kind: "progress", text, minutes, visibility, strava }, options: { photos, audio, groupIds } };
+  });
+  const ids = await insertPosts(user, entries, batchId.toLowerCase());
+  return { posts: await Promise.all(ids.map((id) => onePost(user, id))) };
+}
+
+async function insertPost(user, post, options) {
+  const [id] = await insertPosts(user, [{ post, options }]);
+  return onePost(user, id);
+}
+
+// Each copy owns its files so deleting it can't break another audience's copy.
+async function insertPosts(user, entries, batchId = null) {
   const stored = [];
   const client = await pool.connect();
   try {
-    for (const bytes of photos) stored.push(await storage.put(`post/${user.id}/${randomUUID()}.jpg`, bytes, "image/jpeg"));
-    if (audio) stored.push({ ...await storage.put(`audio/${user.id}/${randomUUID()}.${audio.ext}`, audio.bytes, audio.type), kind: "audio" });
     await client.query("begin");
-    let checkinId = null;
-    if (checkin) {
-      const { rows: [c] } = await client.query(
-        `insert into habit_checkin (user_id, habit, day, proof_type, proof, details, reflection)
-         values ($1, $2, $3, 'challenge', $4, $5, $6) returning id`,
-        [user.id, checkin.habit, checkin.day, checkin.title, checkin.details, checkin.reflection]);
-      checkinId = c.id;
+    if (batchId) {
+      await client.query("select pg_advisory_xact_lock(hashtext($1), hashtext($2))", [user.id, batchId]);
+      const { rows } = await client.query("select id from community_post where user_id = $1 and post_batch = $2 order by id", [user.id, batchId]);
+      if (rows.length) {
+        await client.query("commit");
+        return rows.map((row) => Number(row.id));
+      }
+      for (const { post, options } of entries) {
+        await groups.postableGroups(user, post.skill, options.groupIds, client);
+      }
     }
-    const { rows: [{ id }] } = await client.query(
-      `insert into community_post (user_id, skill, sub, kind, title, body, minutes, visibility, strava, checkin_id, challenge_day, challenge)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id`,
-      [user.id, p.skill, p.sub, p.kind, p.title ?? null, p.text, p.minutes, p.visibility, p.strava ?? null,
-        checkinId, p.challengeDay ?? null, p.challenge ?? null]);
-    const media = [...stored.map((f) => ({ kind: "photo", ...f })), ...(video ? [{ ...video, kind: "video" }] : [])];
-    for (const [i, f] of media.entries()) {
-      await client.query("insert into community_post_media (post_id, position, storage, ref, kind) values ($1, $2, $3, $4, $5)", [id, i, f.provider, f.ref, f.kind]);
+    const ids = [];
+    for (const { post: p, options } of entries) {
+      const { photos = [], video = null, audio = null, groupIds = [], checkin = null } = options;
+      const files = [];
+      for (const bytes of photos) {
+        files.push({ ...await storage.put(`post/${user.id}/${randomUUID()}.jpg`, bytes, "image/jpeg"), kind: "photo" });
+        stored.push(files.at(-1));
+      }
+      if (audio) {
+        files.push({ ...await storage.put(`audio/${user.id}/${randomUUID()}.${audio.ext}`, audio.bytes, audio.type), kind: "audio" });
+        stored.push(files.at(-1));
+      }
+      if (video) files.push({ ...video, kind: "video" });
+      let checkinId = null;
+      if (checkin) {
+        const { rows: [c] } = await client.query(
+          `insert into habit_checkin (user_id, habit, day, proof_type, proof, details, reflection)
+           values ($1, $2, $3, 'challenge', $4, $5, $6) returning id`,
+          [user.id, checkin.habit, checkin.day, checkin.title, checkin.details, checkin.reflection]);
+        checkinId = c.id;
+      }
+      const { rows: [{ id }] } = await client.query(
+        `insert into community_post (user_id, skill, sub, kind, title, body, minutes, visibility, strava, checkin_id, challenge_day, challenge, post_batch)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning id`,
+        [user.id, p.skill, p.sub, p.kind, p.title ?? null, p.text, p.minutes, p.visibility, p.strava ?? null,
+          checkinId, p.challengeDay ?? null, p.challenge ?? null, batchId]);
+      for (const [i, f] of files.entries()) {
+        await client.query("insert into community_post_media (post_id, position, storage, ref, kind) values ($1, $2, $3, $4, $5)", [id, i, f.provider, f.ref, f.kind]);
+      }
+      await groups.setPostGroups(client, id, groupIds);
+      ids.push(Number(id));
     }
-    await groups.setPostGroups(client, id, groupIds);
     await client.query("commit");
-    return onePost(user, Number(id));
+    return ids;
   } catch (e) {
     await client.query("rollback").catch(() => {});
     for (const f of stored) await storage.remove(f.provider, [f.ref]).catch(() => {});
@@ -335,7 +405,7 @@ async function submitChallenge(user, skill, body) {
     return await insertPost(user, {
       skill, sub: COMMUNITIES[skill][0], kind: "progress", text, minutes, visibility, challengeDay: day,
       challenge: {
-        title, before: str(body?.before, 4000), questions: bullets(body?.questions), ideas: bullets(body?.ideas),
+        title, details: challenge.body, steps: challenge.steps, before: str(body?.before, 4000), questions: bullets(body?.questions), ideas: bullets(body?.ideas),
         shareNotes: body?.shareNotes === true,
         audioSec: audio ? Math.min(Math.max(Math.round(Number(body?.audioSec)) || 0, 0), 3600) : 0,
       },
@@ -350,7 +420,7 @@ async function submitChallenge(user, skill, body) {
 async function shareCheckin(user, body) {
   const checkinId = toId(body?.checkinId);
   const { rows } = await pool.query(
-    `select c.habit, c.details, m.community
+    `select c.habit, c.details, c.reflection, m.community
      from habit_checkin c
      left join habit_commitment m on m.user_id = c.user_id and m.habit = c.habit
      where c.id = $1 and c.user_id = $2`, [checkinId, user.id]);
@@ -360,6 +430,7 @@ async function shareCheckin(user, body) {
   if (!target) bad("This habit isn't shared to a community. Pick one under Edit commitments.");
 
   const text = str(body?.body, 4000);
+  const notes = body?.shareNotes === true ? str(r.reflection, 4000) || null : null;
   const m = Number(r.details?.minutes);
   const minutes = Number.isFinite(m) && m >= 1 ? Math.min(Math.round(m), 1440) : null;
   const visibility = visibilityOf(body?.visibility);
@@ -369,9 +440,9 @@ async function shareCheckin(user, body) {
   try {
     await client.query("begin");
     const { rows: [added] } = await client.query(
-      `insert into community_post (user_id, skill, sub, body, minutes, checkin_id, visibility)
-       values ($1, $2, $3, $4, $5, $6, $7) on conflict (checkin_id) do nothing returning id`,
-      [user.id, target.skill, target.sub, text, minutes, checkinId, visibility]);
+      `insert into community_post (user_id, skill, sub, body, minutes, checkin_id, visibility, habit_notes)
+       values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (checkin_id) do nothing returning id`,
+      [user.id, target.skill, target.sub, text, minutes, checkinId, visibility, notes]);
     if (added) await groups.setPostGroups(client, added.id, groupIds);
     await client.query("commit");
   } catch (e) {
@@ -512,6 +583,7 @@ async function route(request, path) {
 
   // Posts
   if (is("GET", /^posts$/)) return json({ posts: await listPosts(user) });
+  if (is("POST", /^posts\/batch$/)) return json(await createPostBatch(user, body), 201);
   if (is("POST", /^posts$/)) return json(await createPost(user, body), 201);
   if (is("POST", /^share$/)) return json(await shareCheckin(user, body), 201);
   if ((a = is("GET", /^posts\/(\d+)$/))) return json(await onePost(user, toId(a[0])));

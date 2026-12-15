@@ -155,8 +155,7 @@ const Watermark = (() => {
   }
 
   // The photo to upload: stamped if watermarks are on, else the clean copy unchanged.
-  const stamp = (src) => {
-    const v = get();
+  const stamp = (src, v = get()) => {
     return v.on ? draw(src, v) : Promise.resolve(src);
   };
 

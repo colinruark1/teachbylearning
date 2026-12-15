@@ -87,6 +87,10 @@ create index if not exists community_comment_post on community_comment (post_id,
 --   private  only the author
 -- On top of that, members of every group the post is in (group_post) can see it.
 alter table community_post add column if not exists visibility text not null default 'public';
+alter table community_post add column if not exists habit_notes text;
+alter table community_post add column if not exists post_batch uuid;
+create index if not exists community_post_author_batch
+  on community_post (user_id, post_batch) where post_batch is not null;
 alter table community_post add column if not exists title text;        -- discussions (kind = 'thread')
 -- A Strava activity attached by the author. Strava's API agreement only lets us show a user's
 -- Strava data to that user, so the API returns it to the author alone.
@@ -242,18 +246,23 @@ create table if not exists daily_challenge (
 -- written before sections existed; those run as one 10-minute section (lib/challenges.js).
 alter table daily_challenge add column if not exists steps jsonb not null default '[]';
 
--- Daily challenge responses are community posts with these two set. `challenge` holds the title as
--- it was that day and the member's notes: { title, before, questions: [], ideas: [], shareNotes, audioSec }.
+-- The post's (skill, challenge_day) identifies the daily challenge. The challenge JSON also
+-- keeps the prompt and timed sections so edits or deletion do not change an existing response.
 -- Notes go only to the author when shareNotes is false. Each response also adds a check-in
 -- (habit credit) with proof_type 'challenge': its habit is the commitment it counts toward, or
 -- 'challenge' when it only counts toward the streak.
 alter table community_post add column if not exists challenge_day date;
 alter table community_post add column if not exists challenge jsonb;
+update community_post p
+   set challenge = p.challenge || jsonb_build_object('details', c.body, 'steps', c.steps)
+  from daily_challenge c
+ where p.skill = c.skill and p.challenge_day = c.day
+   and p.challenge is not null and not (p.challenge ? 'details');
 create unique index if not exists community_post_challenge
   on community_post (user_id, skill, challenge_day) where challenge_day is not null;
 
--- photo | video | audio. Audio is a voice recording, sent through our API like photos. Videos
--- (audio and video: challenge responses only) are uploaded by the browser straight to file
+-- photo | video | audio. Audio is sent through our API like photos. Challenge videos
+-- are uploaded by the browser straight to file
 -- storage; a file belongs to one post.
 alter table community_post_media add column if not exists kind text not null default 'photo';
 create unique index if not exists community_post_media_video on community_post_media (ref) where kind = 'video';

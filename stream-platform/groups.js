@@ -209,7 +209,7 @@ function groupFeedHTML(g, s, tab) {
       ${threads.length ? `<ul class="thread-list">${threads.map(threadRow).join("")}</ul>` : `<p class="empty">No discussions yet. Ask the group something!</p>`}`;
   }
   const progress = posts.filter((p) => p.kind === "progress");
-  return `${g.canPost ? progressComposer(s, null) : cantPost}
+  return `${g.canPost ? `<button type="button" class="btn btn--primary" data-action="compose-post">Create post</button>` : cantPost}
     ${progress.length ? `<div class="feed">${progress.map((p) => postCard(p, false)).join("")}</div>`
       : `<p class="empty">Nothing shared yet. Post an update, or share a check-in from Today with ${esc(g.name)}.</p>`}`;
 }

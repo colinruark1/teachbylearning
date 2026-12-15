@@ -415,11 +415,12 @@ function postCard(p, showSkill = view.mode === "hub" || view.mode === "post") {
       ${deleteBtn(p)}
     </header>
     ${p.kind === "thread" ? `<p class="post__title">${esc(p.title)}</p>` : ""}
-    ${p.challenge ? `<p class="post__title">${esc(p.challenge.title)}</p>` : ""}
+    ${p.challenge ? challengePromptHTML(p.challenge) : ""}
     ${p.body ? `<p class="post__body">${esc(p.body)}</p>` : ""}
     ${p.audioSrc ? audioHTML(p.audioSrc, p.challenge?.audioSec) : ""}
     ${mediaHTML(p.media)}
     ${p.challenge ? challengeNotesHTML(p) : ""}
+    ${p.habitNotes ? `<details class="challenge-notes" open><summary>Habit notes</summary><p>${esc(p.habitNotes)}</p></details>` : ""}
     ${p.transcript ? `<p class="transcript">${esc(p.transcript)}</p>` : ""}
     ${p.strava ? stravaCard(p.strava) : ""}
     ${p.strava && p.server ? `<p class="post__note muted">Only you see the Strava activity: Strava only lets us show it to you.</p>` : ""}
@@ -518,34 +519,6 @@ function composerAudience(s) {
   const value = g ? { visibility: "private", groups: [g.id] }
     : Audience.valid(Audience.recall(`skill.${s.id}`), groups) || { visibility: "public", groups: [] };
   return Audience.html(value, groups, s);
-}
-
-function progressComposer(s, sub) {
-  return `<form class="composer" data-form="progress">
-    <div class="composer__main">
-      ${avatar(ME.user, ME.hue)}
-      <textarea class="field" name="body" rows="3" maxlength="4000" aria-label="Progress update"
-        placeholder="Share your ${esc(s.name.toLowerCase())} progress — what did you practice, what clicked, what's still hard?"></textarea>
-    </div>
-    <div class="attachments" id="attachments">${attachmentsHTML()}</div>
-    ${s.watermark ? Watermark.html() : ""}
-    ${s.strava ? `<div id="stravaSlot">${stravaPanelHTML()}</div>` : ""}
-    ${composerAudience(s)}
-    <div class="composer__bar">
-      <select class="field" name="sub" aria-label="Topic">${s.subs
-        .map((t) => `<option ${t === sub ? "selected" : ""}>${esc(t)}</option>`)
-        .join("")}</select>
-      <label class="composer__minutes"><input class="field" name="minutes" type="number" min="1" max="1440" placeholder="0" /> min practiced</label>
-      <span class="composer__spacer"></span>
-      <button type="button" class="composer__tool" data-action="pick-media" title="Add photos">${ICONS.media}<span>Photos</span></button>
-      ${
-        s.strava
-          ? `<button type="button" class="composer__tool composer__tool--strava" data-action="strava-toggle" aria-expanded="${stravaOpen}">${ICONS.pulse}<span>Strava</span></button>`
-          : ""
-      }
-      <button class="btn btn--primary" type="submit">Post</button>
-    </div>
-  </form>`;
 }
 
 function threadComposer(s, sub) {
@@ -771,7 +744,10 @@ function renderSkill() {
         <p class="skill-head__stats">${plural(memberCounts[s.id] || 0, "member")} · ${plural(inSkill.filter(isPublic).length, "post")}${
           live.length ? ` · <span class="live-dot"></span>${live.length} live now` : ""}</p>
       </div>
-      <button class="btn ${member ? "btn--secondary" : "btn--primary"}" data-action="join" aria-pressed="${member}">${member ? "Joined ✓" : "Join community"}</button>
+      <div class="group-head__actions skill-head__actions">
+        <button class="btn btn--secondary" data-action="join" aria-pressed="${member}">${member ? "Joined ✓" : "Join community"}</button>
+        <button class="btn btn--primary" data-action="compose-post">Create post</button>
+      </div>
     </header>
 
     ${tab === "groups" || tab === "challenge" ? "" : `<nav class="chips" aria-label="Topics">
@@ -804,8 +780,7 @@ function renderSkill() {
             : tab === "forum"
             ? `${threadComposer(s, sub)}
                ${threads.length ? `<ul class="thread-list">${threads.map(threadRow).join("")}</ul>` : empty("No discussions yet. Ask the first question!")}`
-            : `${progressComposer(s, sub)}
-               <nav class="sort" aria-label="Sort progress posts">
+            : `<nav class="sort" aria-label="Sort progress posts">
                  <a class="chip ${sort !== "new" ? "is-active" : ""}" href="${here({ sort: "top" })}">Popular</a>
                  <a class="chip ${sort === "new" ? "is-active" : ""}" href="${here({ sort: "new" })}">Recent</a>
                </nav>
@@ -855,6 +830,7 @@ function render() {
 }
 
 function resetDraft() {
+  closePostWizard();
   draft.media.forEach((m) => m.session && URL.revokeObjectURL(m.src));
   discardRecording();
   draft = { media: [], strava: null };
@@ -959,9 +935,9 @@ function openPhoto(src, alt = "") {
 const toggle = (set, id) => (set.has(id) ? set.delete(id) : set.add(id));
 
 // ---------- Events ----------
-main.addEventListener("click", (e) => {
+document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-action]");
-  if (!el) return;
+  if (!el || (!main.contains(el) && !el.closest("#postWizard"))) return;
   const id = el.closest("[data-id]")?.dataset.id;
   const p = id && findPost(id);
 
@@ -1055,8 +1031,10 @@ main.addEventListener("click", (e) => {
         .catch((ex) => toast(ex.message));
       break;
     }
+    case "compose-post": openPostWizard(); break;
     case "pick-media":
-      if (draft.media.length >= MAX_MEDIA) return toast(`You can attach up to ${MAX_MEDIA} files.`);
+      if (postWizard?.pending) return;
+      if (draft.media.length + Number(Boolean(postWizard?.audio)) >= MAX_MEDIA) return toast(`You can attach up to ${MAX_MEDIA} files.`);
       $("#mediaInput").accept = view.mode === "challenge" && challengeInfo.video ? `${PHOTO_ACCEPT},${VIDEO_ACCEPT}` : PHOTO_ACCEPT;
       $("#mediaInput").click();
       break;
@@ -1096,58 +1074,30 @@ main.addEventListener("click", (e) => {
   }
 });
 
-// New posts go to the server with their audience (audience.js).
-function submitPost(form, data, body) {
-  const kind = form.dataset.form;
-  const s = view.skill;
+// Discussions use the single-post composer and keep their existing audience picker.
+async function submitThread(form, data, body) {
+  const skill = view.skill;
   const title = String(data.get("title") || "").trim();
-  if (kind === "thread" && !title) return;
-  if (kind === "progress" && !body && !draft.media.length && !draft.strava) return toast("Write something or attach a photo or activity.");
-  const minutes = Math.min(1440, Math.max(0, parseInt(data.get("minutes"), 10) || 0)) || null;
-  const audience = Audience.read(form);
+  if (!title) return;
   const group = pageGroup();
-  const btn = form.querySelector("[type=submit]");
-  const label = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = "Posting…";
-  // Photos are stamped again from their clean copies, in case a watermark change hasn't been redrawn yet.
-  const images = kind === "progress" ? draft.media.filter((m) => m.type === "image") : [];
-  const stamped = Boolean(s.watermark && Watermark.get().on);
-  let missedOriginals = 0;
-  Promise.all(images.map((m) => (stamped && m.clean ? Watermark.stamp(m.clean) : m.src)))
-    .then((photos) => communityApi("posts", {
-      method: "POST",
-      body: {
-        skill: s.id, sub: data.get("sub"), kind, title, body, minutes, ...audience, photos,
-        strava: kind === "progress" ? draft.strava : null,
-      },
-    }))
-    .then(async (raw) => {
-      // Watermarked photos: keep each clean original too (private to you, for undo/rollback).
-      // One request per photo keeps each under the server's size limit. The post is already
-      // live, so a failure here only means that photo has no clean copy on file.
-      if (stamped) missedOriginals = await saveOriginals(raw.id, images.map((m) => m.clean));
-      return raw;
-    })
-    .then((raw) => {
-      const p = upsert(raw);
-      shared.unshift(p);
-      if (group && p.groups.some((g) => g.id === group.id)) groupPage.posts?.unshift(p);
-      if (!group) Audience.remember(`skill.${s.id}`, audience);
-      resetDraft();
-      if (kind === "thread") openThreads.add(p.id);
-      toast(`Posted to ${Audience.where(audience, Audience.postable(s.id), s.name)}.${
-        missedOriginals ? ` The unwatermarked copy of ${missedOriginals === 1 ? "1 photo" : `${missedOriginals} photos`} couldn't be saved.` : ""}`);
-      // A brand-new post would sit low in Popular, so show Recent where it's on top.
-      if (kind === "progress" && view.mode === "skill" && view.sort !== "new") {
-        location.hash = skillHref(s.id, { tab: "progress", ...(view.sub ? { sub: view.sub } : {}), sort: "new" }).split("#")[1];
-      } else render();
-    })
-    .catch((ex) => {
-      btn.disabled = false;
-      btn.textContent = label;
-      toast(ex.message);
+  const audience = Audience.read(form);
+  const button = form.querySelector("[type=submit]");
+  button.disabled = true;
+  try {
+    const raw = await communityApi("posts", {
+      method: "POST", body: { skill: skill.id, sub: data.get("sub"), kind: "thread", title, body, ...audience },
     });
+    const post = upsert(raw);
+    shared.unshift(post);
+    if (group && post.groups.some((g) => g.id === group.id)) groupPage.posts?.unshift(post);
+    if (!group) Audience.remember(`skill.${skill.id}`, audience);
+    openThreads.add(post.id);
+    render();
+    toast(`Posted to ${Audience.where(audience, Audience.postable(skill.id), skill.name)}.`);
+  } catch (error) {
+    button.disabled = false;
+    toast(error.message);
+  }
 }
 
 // Uploads the clean originals of a new post's watermarked photos (null = none for that photo),
@@ -1217,9 +1167,8 @@ main.addEventListener("submit", (e) => {
   const body = String(data.get("body") || "").trim();
 
   switch (form.dataset.form) {
-    case "progress":
     case "thread":
-      submitPost(form, data, body);
+      submitThread(form, data, body);
       break;
     case "request":
       addRequest(String(data.get("name") || ""));
@@ -1261,14 +1210,22 @@ main.addEventListener("input", (e) => {
 $("#mediaInput").addEventListener("change", async (e) => {
   const all = [...e.target.files];
   e.target.value = "";
-  const files = all.slice(0, MAX_MEDIA - draft.media.length);
+  const activeDraft = draft;
+  const wizard = postWizard;
+  if (wizard) {
+    wizard.pending = true;
+    wizard.dialog.querySelector("[type=submit]").disabled = true;
+  }
+  const files = all.slice(0, MAX_MEDIA - draft.media.length - Number(Boolean(wizard?.audio)));
   if (files.length < all.length) toast(`Only ${MAX_MEDIA} files per post.`);
   for (const f of files) {
     if (isImageFile(f)) {
       try {
         // `clean` is kept so the watermark can be redrawn when its settings change.
         const clean = await downscale(f);
-        draft.media.push({ type: "image", label: f.name, clean, src: view.skill?.watermark ? await Watermark.stamp(clean) : clean });
+        const src = !wizard && view.skill?.watermark ? await Watermark.stamp(clean) : clean;
+        if (draft !== activeDraft) return;
+        draft.media.push({ type: "image", label: f.name, clean, src });
       } catch (err) {
         toast(`Couldn't read ${f.name}. ${err.message}`);
       }
@@ -1278,6 +1235,10 @@ $("#mediaInput").addEventListener("change", async (e) => {
       // Only daily challenge responses can carry videos (challenge.js).
       toast("Videos can't be posted yet. Add photos instead.");
     }
+  }
+  if (wizard && postWizard === wizard) {
+    wizard.pending = false;
+    wizard.dialog.querySelector("[type=submit]").disabled = false;
   }
   refreshAttachments();
 });

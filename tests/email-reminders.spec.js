@@ -115,7 +115,7 @@ test("emails escape what members and admins typed", () => {
   expect(m.subject).toBe("Poetry at 9:00 AM");
   expect(m.html).not.toContain("<img");
   expect(m.text).toContain("<img src=x>");
-  expect(m.text).toMatch(/^Hey Colin,\n[^]*You got this!\nTeach by Learning\n\n--/);
+  expect(m.text).toMatch(/^Hey Colin,\n[^]*You got this!\nWhatIfThatsThePoint\.com\n\n--/);
   expect(m.headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
   const c = challengeEmail("u1", " ", [{ skill: "art", title: "A <b>\nline", body: "", steps: [{ minutes: 5 }, { minutes: 10 }] }]);
   expect(c.subject).toBe("Today's Drawing / Art challenge: A <b> line");

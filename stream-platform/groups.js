@@ -307,7 +307,7 @@ function renderGroup() {
   }
   if (!groupPage.data) {
     document.title = "Group · Communities";
-    main.innerHTML = `<a class="back-link" href="#">← All communities</a>
+    main.innerHTML = `<a class="back-link" href="#browse">← All communities</a>
       <p class="empty">${groupPage.error ? esc(groupPage.error) : "Loading the group…"}</p>`;
     return;
   }
@@ -373,7 +373,7 @@ function renderInvite() {
   }
   const d = invitePage.data;
   if (!d) {
-    main.innerHTML = `<a class="back-link" href="#">← All communities</a>
+    main.innerHTML = `<a class="back-link" href="#browse">← All communities</a>
       <p class="empty">${invitePage.error ? esc(invitePage.error) : "Opening your invite…"}</p>`;
     return;
   }

@@ -8,7 +8,9 @@ import { unsubscribe } from "../lib/email-reminders.js";
 
 const page = (title, body, status = 200) => new Response(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>${title} · Teach by Learning</title>
+<meta name="robots" content="noindex"><title>${title} · WhatIfThatsThePoint.com</title>
+<link rel="icon" type="image/png" href="/icons/favicon.png?v=2">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=2">
 <link rel="stylesheet" href="/stream-platform/palette.css">
 <style>
   body { margin: 0; padding: 48px 16px; background: var(--bg); color: var(--text); font: 16px/1.5 Inter, system-ui, sans-serif; }

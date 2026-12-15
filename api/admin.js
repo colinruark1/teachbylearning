@@ -5,7 +5,7 @@
 //   POST /api/admin/text       { userId, message } → messages a user's verified phone (lib/messaging)
 //   POST /api/admin/email      { userId, subject, message } → emails a user (lib/messaging)
 //   GET    /api/admin/challenges             daily challenges from yesterday on (lib/challenges.js)
-//   POST   /api/admin/challenges             { skill, day, title, body, steps: [{ text, minutes }] } → add or replace that day's challenge
+//   POST   /api/admin/challenges             { skill, day, title, body, steps: [{ text, minutes, record? }] } → add or replace that day's challenge
 //   DELETE /api/admin/challenges/:skill/:day
 //   GET    /api/admin/subscriptions          email reminder subscribers and the price (lib/email-subscription.js)
 //   POST   /api/admin/subscriptions/price    { amount } in US dollars → the price for new subscribers

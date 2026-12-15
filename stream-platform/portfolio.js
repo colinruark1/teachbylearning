@@ -31,7 +31,7 @@ function toast(msg) {
 function renderProfile() {
   const pr = portfolio.profile, o = stats.overall, c = stats.community;
   const name = pr.Name || "Member";
-  document.title = `${name} · Portfolio · Teach by Learning`;
+  document.title = `${name} · Portfolio · WhatIfThatsThePoint.com`;
   const avatar = $("#pfAvatar");
   avatar.style.setProperty("--hue", hueFor(name));
   avatar.textContent = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();

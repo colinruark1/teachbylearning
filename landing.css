@@ -41,7 +41,7 @@
   background: color-mix(in srgb, var(--desk) 88%, transparent);
   backdrop-filter: blur(8px);
 }
-.lnav__brand { display: flex; align-items: center; gap: 8px; color: var(--pen); }
+.lnav__brand { display: flex; align-items: center; gap: 8px; color: var(--pen); flex-shrink: 0; }
 .lnav__brand span { color: var(--text); font-family: var(--hand); font-weight: 700; font-size: 26px; line-height: 1; }
 .lnav__links { display: flex; gap: 22px; margin-right: auto; color: var(--text-muted); font-family: var(--hand); font-weight: 600; font-size: 22px; }
 .lnav__links a { position: relative; }
@@ -272,7 +272,7 @@
   padding: 0 0 24px calc(var(--margin-x) + 16px);
 }
 .lfoot__logo { display: inline-flex; align-items: center; gap: 8px; color: var(--pen); }
-.lfoot__logo span { color: var(--text); font-family: var(--hand); font-weight: 700; font-size: 26px; line-height: 1; }
+.lfoot__logo span { color: var(--text); font-family: var(--hand); font-weight: 700; font-size: 26px; line-height: 1; overflow-wrap: anywhere; }
 .lfoot__tag { margin-top: 6px; font-family: var(--hand); font-size: 20px; color: var(--pen); }
 .lfoot__col { display: flex; flex-direction: column; gap: 6px; }
 .lfoot__col h2 { margin: 0 0 2px; font-family: var(--hand); font-size: 22px; font-weight: 700; color: var(--text); }
@@ -351,9 +351,9 @@
   .math { grid-template-columns: 1fr; max-width: 460px; }
   .math--give { grid-template-columns: 1fr; max-width: 460px; }
 }
-@media (max-width: 860px) {
-  /* Four page tabs and the buttons need the room, so the logo stands alone. */
-  .lnav__brand span { display: none; }
+@media (max-width: 1100px) {
+  .lnav { gap: 16px; padding-inline: 16px; }
+  .lnav__brand span { max-width: 180px; font-size: 22px; }
   .lnav__links { gap: 18px; white-space: nowrap; }
 }
 @media (max-width: 760px) {
@@ -366,12 +366,22 @@
   .lfoot__brand { grid-column: 1 / -1; }
   .lfoot__copy { padding-left: 0; }
 }
-@media (max-width: 600px) {
+@media (max-width: 920px) {
   /* Two rows: logo and buttons, then the page tabs. */
   .lnav { height: auto; flex-wrap: wrap; padding: 8px 16px 2px; gap: 0 12px; }
-  .lnav__brand span { display: none; }
+  .lnav__brand { flex: 1; min-width: 0; gap: 4px; }
+  .lnav__brand span { font-size: 20px; overflow-wrap: anywhere; }
+  .lnav__brand .brand-mark { width: 40px; height: 40px; }
   .lnav__actions { margin-left: auto; }
   .lnav__links { order: 3; width: 100%; gap: 18px; margin: 0; padding: 4px 0; font-size: 20px; overflow-x: auto; white-space: nowrap; }
+}
+@media (max-width: 400px) {
+  .lnav { padding-inline: 10px; gap: 0 8px; }
+  .lnav__brand span { font-size: 17px; }
+  .lnav__actions { gap: 4px; }
+  .lnav__actions .btn { padding-inline: 6px; font-size: 12px; }
+}
+@media (max-width: 600px) {
   /* A narrower margin and binding, so the text gets more of the screen. */
   .landing { --margin-x: 34px; }
   .sheet { margin: 4px 8px 32px 16px; padding: 64px 14px 16px calc(var(--margin-x) + 12px); }

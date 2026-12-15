@@ -113,7 +113,14 @@ h2, h3, p { margin: 0; }
 .view-switch button { padding: 3px 9px; border-radius: 4px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
 .view-switch button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 
-.brand-mark { display: block; flex-shrink: 0; } /* the TBL logo: icons/logo.png, cut from TBL.png */
+.brand-mark { display: block; flex-shrink: 0; object-fit: contain; } /* Sized from whatif2.png. */
+.ob-brand { min-width: 0; }
+.ob-brand span { overflow-wrap: anywhere; }
+.topnav:has(.ob-brand) .topnav__left { min-width: 0; flex: 1; }
+@media (max-width: 600px) {
+  .topnav .ob-brand { font-size: 12px; line-height: 1.2; padding: 0; }
+  .ob-brand .brand-mark { width: 40px; height: 40px; }
+}
 .logo { color: var(--accent); padding: 0 6px; transition: transform .15s; }
 .logo:hover { transform: translate(-2px, -2px); }
 

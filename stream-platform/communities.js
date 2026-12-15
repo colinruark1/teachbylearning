@@ -6,11 +6,11 @@
 // Posts live on the server (api/communities.js): ones written here and check-ins shared from
 // Today. Each has an audience (audience.js): public, unlisted or private, plus any of the
 // author's groups. Posts saved in this browser by older versions still show, marked "Only on
-// this device". Joins and requests are still browser-local (localStorage). Replace
+// this device". Memberships are stored on the server. Requests live in localStorage. Replace
 // `LIVE_STREAMS` with the streaming backend. Strava is real: /api/strava (api/strava.js)
 // handles OAuth and lists the signed-in user's own activities.
 //
-// Routes (hash): #skill=<id>&tab=progress|challenge|forum|groups&sub=&sort=new&thread=<postId>,
+// Routes (hash): #browse for the directory, #skill=<id>&tab=progress|challenge|forum|groups&sub=&sort=new&thread=<postId>,
 // #group=<id>&tab=… and #invite=<code> (groups.js), #challenge=<skill> (challenge.js), #post=<id> (one post, e.g. an unlisted one).
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -130,6 +130,8 @@ const state = load();
 // is one object wherever it shows and a like updates it everywhere. Ids are prefixed ("s12")
 // so they can't collide with old browser-local posts.
 let shared = [];
+let homeReady = false;
+let postsFailed = false;
 const postStore = new Map();
 const allPosts = () => [...shared, ...state.posts];
 const findPost = (id) => postStore.get(id) || state.posts.find((p) => p.id === id);
@@ -228,12 +230,11 @@ async function loadShared() {
     await uploadLocalCheckinPosts();
     shared = (await communityApi("posts")).posts.map(upsert);
   } catch (e) {
+    postsFailed = true;
     toast(`Couldn't load community posts. ${e.message}`);
-    await membersLoad;
-    render();
-    return;
   }
   await Promise.all([groupsLoad, membersLoad]);
+  homeReady = true;
   render();
 }
 
@@ -663,7 +664,7 @@ function communityGridHTML() {
 
 // ---------- Views ----------
 function renderHub() {
-  document.title = "Communities · Stream Platform";
+  document.title = "Communities · WhatIfThatsThePoint.com";
   const popular = allPosts().filter((p) => isPublic(p) && p.kind === "progress").sort(byPopular).slice(0, 8);
   const discussions = allPosts().filter((p) => isPublic(p) && p.kind === "thread").sort((a, b) => lastActivity(b) - lastActivity(a)).slice(0, 6);
   const live = [...LIVE_STREAMS].sort((a, b) => b.viewers - a.viewers).slice(0, 4);
@@ -678,6 +679,7 @@ function renderHub() {
     <section class="shelf">
       <div class="shelf__head">
         <h2 class="shelf__title">All communities</h2>
+        ${joined.length ? `<a class="link-btn" href="communities.html">Activity feed</a>` : ""}
         <input class="field community-search" type="search" id="communitySearch" value="${esc(query)}"
           placeholder="Find a community" aria-label="Find a community" />
       </div>
@@ -717,6 +719,31 @@ function renderHub() {
     </div>`;
 }
 
+function renderActivity() {
+  document.title = "Community activity · WhatIfThatsThePoint.com";
+  const posts = shared.filter((p) => p.visibility === "public" && !p.mine && skillById(p.skill))
+    .sort((a, b) => b.t - a.t);
+  const communities = SKILLS.filter((s) => isJoined(s.id));
+  main.innerHTML = `<div class="learn-cols">
+    <section class="shelf">
+      <div class="shelf__head">
+        <h1 class="shelf__title">Community activity</h1>
+        <a class="btn btn--secondary" href="#browse">Browse all communities</a>
+      </div>
+      ${postsFailed ? `<p class="empty">Couldn't load activity. <a class="link-btn" href="communities.html">Try again</a></p>`
+        : posts.length ? `<div class="feed">${posts.map((p) => postCard(p, true)).join("")}</div>`
+        : `<p class="empty">No public posts from other members yet.</p>`}
+    </section>
+    <aside class="learn-aside">
+      <section class="panel">
+        <h2 class="panel__title">Your communities</h2>
+        <ul class="discussion-list">${communities.map((s) => `<li><a href="${skillHref(s.id)}">${esc(s.name)}</a></li>`).join("")}</ul>
+      </section>
+      ${yourGroupsPanel()}
+    </aside>
+  </div>`;
+}
+
 function renderSkill() {
   const { skill: s, tab, sub, sort } = view;
   document.title = `${s.name} · Communities`;
@@ -735,7 +762,7 @@ function renderSkill() {
   const empty = (msg) => `<p class="empty">${msg}</p>`;
 
   main.innerHTML = `
-    <a class="back-link" href="#">← All communities</a>
+    <a class="back-link" href="#browse">← All communities</a>
     <header class="skill-head">
       <div class="skill-head__icon">${s.icon}</div>
       <div class="skill-head__text">
@@ -810,7 +837,7 @@ function renderPermalink() {
   const p = permalink.post;
   const s = p && skillById(p.skill);
   main.innerHTML = `
-    <a class="back-link" href="${s ? skillHref(s.id) : "#"}">← ${s ? esc(s.name) : "All communities"}</a>
+    <a class="back-link" href="${s ? skillHref(s.id) : "#browse"}">← ${s ? esc(s.name) : "All communities"}</a>
     <div class="permalink">${
       p ? (p.kind === "thread" ? `<ul class="thread-list">${threadRow(p)}</ul>` : postCard(p))
       : `<p class="empty">${permalink.error ? esc(permalink.error) : "Loading…"}</p>`}</div>`;
@@ -822,6 +849,8 @@ function render() {
   else if (view.mode === "challenge") renderChallenge();
   else if (view.mode === "post") renderPermalink();
   else if (view.skill) renderSkill();
+  else if (!view.browse && !homeReady) main.innerHTML = `<p class="empty" role="status">Loading communities…</p>`;
+  else if (!view.browse && joined.length) renderActivity();
   else renderHub();
 }
 
@@ -852,7 +881,7 @@ function route() {
     const sub = skill && skill.subs.includes(q.get("sub")) ? q.get("sub") : null;
     const tabs = ["progress", "forum", "groups", ...(skill?.challenges ? ["challenge"] : [])];
     const tab = tabs.includes(q.get("tab")) ? q.get("tab") : skill?.defaultTab || "progress";
-    view = { mode: skill ? "skill" : "hub", skill, tab, sub, sort };
+    view = { mode: skill ? "skill" : "hub", skill, tab, sub, sort, browse: q.has("browse") };
   }
   const place = (v) => `${v.mode}:${v.skill?.id}:${v.groupId}`;
   if (place(prev) !== place(view)) resetDraft();

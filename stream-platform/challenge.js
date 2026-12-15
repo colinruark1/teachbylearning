@@ -16,7 +16,7 @@
 // Loaded before communities.js, and calls its helpers ($, esc, view, render, toast,
 // communityApi, …) only once the page runs, like groups.js.
 
-let challenges = {};       // community id → { title, body, steps: [{ text, minutes }] } for challengeDay
+let challenges = {};       // community id → { title, body, steps: [{ text, minutes, record? }] } for challengeDay
 let challengeDay = null;   // the local date they were loaded for
 let challengeInfo = { done: {}, credit: {}, video: false, userId: null }; // rest of GET challenges
 let challengeError = "";
@@ -172,6 +172,7 @@ function stopClock() {
   run.since = null;
 }
 function goToStep(i) {
+  stopRecording();
   if (run.since) stopClock();
   run.phase = i < run.steps.length ? "work" : "finish";
   run.step = Math.min(i, run.steps.length - 1);
@@ -182,7 +183,7 @@ function goToStep(i) {
 
 // ---------- Voice recording (communities with `challengeAudio`) ----------
 // Recorded in the browser at a low speech bitrate, so it's small enough to send through our API
-// with the rest of the response. It keeps going when the member moves between sections.
+// with the rest of the response. Leaving the recording section stops and keeps the take.
 const MAX_REC_SEC = 10 * 60;
 const MAX_REC_BYTES = 2_900_000; // a little under MAX_AUDIO_BYTES in lib/http.js
 // MP4 first: every browser plays it. Firefox only records WebM.
@@ -192,12 +193,22 @@ let recording = null; // finished: { blob, src, sec }
 
 const canRecord = () => Boolean(window.MediaRecorder && navigator.mediaDevices?.getUserMedia);
 const recSec = () => Math.round((Date.now() - rec.startedAt) / 1000);
+const recordingStep = () => run.steps.findIndex((step) => step.record === true);
+const inRecordingPhase = () => {
+  const step = recordingStep();
+  return step === -1 ? run.phase === "finish" : run.phase === "work" && run.step === step;
+};
 
 function audioHTML(src, sec) {
   return `<div class="audio"><audio src="${esc(src)}" controls preload="none"></audio>${sec ? `<span class="muted">${clock(sec * 1000)}</span>` : ""}</div>`;
 }
 
 function recorderHTML() {
+  if (!inRecordingPhase()) {
+    if (rec) return `<p class="muted">Saving your recording…</p>`;
+    if (recording) return audioHTML(recording.src, recording.sec);
+    return `<p class="muted">You can record in section ${recordingStep() + 1}.</p>`;
+  }
   if (!canRecord()) return `<p class="muted">This browser can't record audio. Try the latest Chrome, Safari, Edge or Firefox.</p>`;
   if (rec) {
     return `<div class="recorder__row"><span class="recorder__live"><span class="live-dot"></span> Recording <b id="recClock">${clock(recSec() * 1000)}</b></span>
@@ -212,7 +223,7 @@ function recorderHTML() {
     <span class="muted">Up to ${MAX_REC_SEC / 60} minutes. It stays in this tab until you submit.</span></div>`;
 }
 const recorderPanel = (s) => s.challengeAudio
-  ? `<section class="panel run__panel"><h3 class="run-notes__title">Record yourself</h3><div class="recorder" id="recorderSlot">${recorderHTML()}</div></section>` : "";
+  ? `<section class="panel run__panel"><h3 class="run-notes__title">${inRecordingPhase() ? "Record yourself" : "Your recording"}</h3><div class="recorder" id="recorderSlot">${recorderHTML()}</div></section>` : "";
 function refreshRecorder() {
   const el = $("#recorderSlot");
   if (el) el.innerHTML = recorderHTML();
@@ -220,8 +231,9 @@ function refreshRecorder() {
 
 let micPending = false;
 async function startRecording() {
-  if (rec || micPending) return;
+  if (rec || micPending || !inRecordingPhase()) return;
   if (recording && !confirm("Record again? This replaces your current recording.")) return;
+  const startedRun = run;
   micPending = true;
   let stream;
   try {
@@ -232,7 +244,7 @@ async function startRecording() {
     micPending = false;
   }
   const release = () => stream.getTracks().forEach((t) => t.stop());
-  if (view.mode !== "challenge" || !view.skill.challengeAudio) return release(); // left while the permission prompt was up
+  if (view.mode !== "challenge" || !view.skill.challengeAudio || run !== startedRun || !inRecordingPhase()) return release();
   const mimeType = REC_TYPES.find((t) => MediaRecorder.isTypeSupported(t));
   const r = { stream, chunks: [], bytes: 0, startedAt: Date.now() };
   try {
@@ -380,7 +392,7 @@ function workHTML(s) {
         <button type="button" class="btn" data-challenge="next" id="runNext"></button>
       </div>
     </section>
-    ${recorderPanel(s)}
+    ${inRecordingPhase() ? recorderPanel(s) : ""}
     ${s.challengeMedia ? "" : `<section class="panel run__panel">${workField(s, "Your work")}</section>`}
     ${notesHTML()}
     <div class="run__bar"><button type="button" class="link-btn" data-challenge="restart">Start over</button></div>`;
@@ -420,7 +432,7 @@ function uploadHTML(s) {
       <li><b>Photos:</b> JPEG, PNG, WebP, GIF or HEIC, up to ${MAX_MEDIA}. iPhone HEIC photos are converted for you.</li>
       <li><b>Video:</b> ${video
         ? `one MP4, MOV or WebM file, up to ${MAX_VIDEO_MB} MB. It counts as one of your ${MAX_MEDIA} files.`
-        : `uploads aren't available yet. ${s.challengeAudio ? "Record your voice above" : "You can paste a link to your video below"} instead.`}</li>
+        : `uploads aren't available yet. ${s.challengeAudio ? "You can submit a voice recording instead." : "You can paste a link to your video below instead."}`}</li>
       <li>Files aren't saved until you submit, so add them last.</li>
     </ul>
     ${s.watermark ? Watermark.html() : ""}
@@ -499,6 +511,7 @@ async function submitRun(form) {
   const photos = draft.media.filter((m) => m.type === "image");
   const video = draft.media.find((m) => m.type === "video");
   if (rec) return toast("Stop your recording first, then submit.");
+  if (micPending) return toast("Finish the microphone prompt first.");
   const audio = recording;
   if (!sent.work.trim() && !draft.media.length && !audio) return toast(s.challengeAudio ? "Record yourself, upload your work, or write something about it."
     : s.challengeMedia ? "Upload your work, or write something about it." : "Add your work before submitting.");

@@ -44,8 +44,9 @@ const EmailReminders = (() => {
       return box(`<b>Your last payment didn't go through,</b> so your reminders are paused.${test}`,
         `<button type="button" class="btn btn--primary" data-plan="pay">Pay now</button>${cancel}`, "email-plan--bad");
     }
-    if (!p.available || !running) return box("<b>Email reminders are a paid extra.</b> You can't subscribe just yet. Please check back soon.", "");
-    return box(`<b>Email reminders cost ${money(p.price)} a month.</b> It renews each month until you cancel: one click here, or from the link in any reminder.${test}`,
+    const why = ` <a class="link-btn" href="/why-email-reminders.html">Why it costs money</a>`; // the public explainer page
+    if (!p.available || !running) return box(`<b>Email reminders are a paid extra.</b> You can't subscribe just yet. Please check back soon.${why}`, "");
+    return box(`<b>Email reminders cost ${money(p.price)} a month.</b> It renews each month until you cancel: one click here, or from the link in any reminder.${why}${test}`,
       `<button type="button" class="btn btn--primary" data-plan="subscribe">Subscribe for ${money(p.price)}/month</button>`);
   }
 

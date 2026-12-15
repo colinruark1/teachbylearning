@@ -217,8 +217,22 @@
 .closer__sign { margin-top: var(--rule); line-height: var(--rule); font-family: var(--hand); font-size: 24px; color: var(--pen); transform: rotate(-3deg); }
 
 /* ---------- Donate (donate.html; the forms are filled in by donate.js) ---------- */
-.math--give { gap: 40px 28px; }
+/* Two cards, centered: each as wide as one column of the three-card grid above */
+.math--give { gap: 40px 28px; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: calc((100% - 56px) / 3 * 2 + 28px); margin-inline: auto; }
 .math--give .math__card { scroll-margin-top: 90px; }
+/* Sticky notes: plain colored squares, a darker gummed strip at the top, the bottom lifting off the page */
+.math__card--note {
+  --note: var(--note-yellow);
+  padding-top: 26px; border-radius: 1px 1px 3px 3px;
+  background-color: var(--note);
+  background-image: linear-gradient(to bottom, rgb(var(--shadow-rgb) / .06), transparent 22px);
+  background-size: auto; background-position: 0 0;
+  box-shadow: 0 1px 1px rgb(var(--shadow-rgb) / .08), 0 14px 16px -12px rgb(var(--shadow-rgb) / .35), 6px 10px 18px -12px rgb(var(--shadow-rgb) / .2);
+}
+.math__card--note:nth-child(3n+2) { --note: var(--note-pink); }
+.math__card--note:nth-child(3n) { --note: var(--note-green); }
+.math__card--note p { margin-top: 8px; line-height: 22px; }
+.math__card--note .math__res { margin-top: 2px; }
 .math--give .math__card:nth-child(3n+2) { transform: rotate(.6deg); }
 .math--give .math__card:nth-child(3n) { transform: rotate(-.4deg); }
 .math__card .give__for { color: var(--text); }
@@ -335,6 +349,7 @@
   .hero-l { grid-template-columns: minmax(0, 1fr); padding-top: 24px; }
   .curve { margin-top: var(--rule); }
   .math { grid-template-columns: 1fr; max-width: 460px; }
+  .math--give { grid-template-columns: 1fr; max-width: 460px; }
 }
 @media (max-width: 860px) {
   /* Four page tabs and the buttons need the room, so the logo stands alone. */

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Why Email Reminders Cost Money — Teach by Learning</title>
+  <link rel="icon" type="image/png" href="icons/favicon.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="description" content="Teach by Learning is free to use. Email reminders are the one paid extra. Here's what the subscription pays for, and how to cancel." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="stream-platform/palette.css?v=3" />
+  <link rel="stylesheet" href="stream-platform/styles.css?v=19" />
+  <link rel="stylesheet" href="landing.css?v=10" />
+  <script src="stream-platform/palette-chooser.js?v=2"></script>
+</head>
+<body class="landing">
+  <!-- Explains the email reminder subscription (lib/email-subscription.js). Not a nav tab: linked
+       from the subscribe box (stream-platform/email-reminders.js), the donate page and terms §16.
+       Keep the promises here in line with terms.html#email-reminders. (Draft copy: edit freely.) -->
+  <header class="lnav">
+    <a class="lnav__brand" href="index.html" aria-label="Teach by Learning home">
+      <img class="brand-mark" src="icons/logo.png" width="34" height="34" alt="" />
+      <span>Teach by Learning</span>
+    </a>
+    <nav class="lnav__links" aria-label="Pages">
+      <a href="growth.html">Growth</a>
+      <a href="how-we-help.html">How We Help</a>
+      <a href="companies.html">Companies</a>
+      <a href="donate.html">Donate</a>
+    </nav>
+    <div class="lnav__actions">
+      <a class="btn btn--secondary" href="index.html#login">Log In</a>
+      <a class="btn btn--primary" href="index.html#signup">Sign Up</a>
+    </div>
+  </header>
+
+  <main class="sheet">
+    <p class="sheet__date">Date:<span id="sheetDate"></span></p>
+
+    <section class="legal">
+      <p class="margin-note" aria-hidden="true">p. 8<br>fair is fair</p>
+      <h1 class="legal__title" data-rule>Why email reminders <span data-mark="underline">cost money</span></h1>
+      <p class="legal__meta" data-rule>The one paid extra, explained.</p>
+
+      <div class="legal__short">
+        <h2 data-rule>The short version</h2>
+        <ul data-rule>
+          <li>Committing to habits, checking in, communities and groups are free.</li>
+          <li>Email reminders cost a small monthly fee, because every email we send costs us money, every day.</li>
+          <li>The price you sign up at stays the same for as long as you stay subscribed.</li>
+          <li>Canceling is one click, in Settings or from any reminder email.</li>
+        </ul>
+      </div>
+
+      <h2 data-rule>What the subscription pays for</h2>
+      <p data-rule>Most of Teach by Learning costs about the same whether ten people use it or ten thousand. Reminders are different. Each one is a real email, sent at the time you chose, through an email delivery service that charges us for what we send. Behind it is a scheduler that checks every few minutes who is due a nudge, and a verified sending domain so your reminders land in your inbox instead of spam.</p>
+      <p data-rule>A reminder before each session, plus a follow-up when you haven't logged it, adds up to dozens of emails a month for one person. So the cost grows with every member who turns them on.</p>
+
+      <h2 data-rule>Why not just make them free?</h2>
+      <p data-rule>We'd have to pay for them some other way. We don't show ads and we don't sell your data, so the choices were to spend donations on them or to ask the people who use them to cover them. Donations are one-time and come when they come; reminders go out every day. A small subscription keeps them running reliably, and leaves <a href="donate.html">donations</a> free for everything else.</p>
+
+      <h2 data-rule>What we promise</h2>
+      <ul data-rule>
+        <li>You see the price before you subscribe, and it doesn't go up while you stay subscribed.</li>
+        <li>Canceling is one click in Settings, or from the link at the bottom of any reminder. If you cancel in Settings, your reminders keep working until the end of the month you've paid for.</li>
+        <li>You pay on Stripe's secure page, so we never see your full card number.</li>
+        <li>Turning reminders off or never subscribing doesn't change anything else. Your habits, check-ins and communities work the same.</li>
+      </ul>
+      <p data-rule>The full rules are in our <a href="terms.html#email-reminders">Terms of Service</a>.</p>
+    </section>
+
+    <section class="wrap closer">
+      <p class="margin-note" aria-hidden="true">your call</p>
+      <h2 class="closer__title" data-mark="highlight" data-rule>Want the nudge?</h2>
+      <p class="section-sub" data-rule>Turn on email reminders in Settings, and cancel whenever you like.</p>
+      <a class="btn btn--primary btn--lg" href="stream-platform/settings.html">Go to Settings</a>
+      <p class="closer__sign" data-rule aria-hidden="true">— see you tomorrow</p>
+    </section>
+  </main>
+
+  <footer class="lfoot">
+    <div class="lfoot__inner">
+      <div class="lfoot__brand">
+        <a class="lfoot__logo" href="index.html">
+          <img class="brand-mark" src="icons/logo.png" width="30" height="30" alt="" />
+          <span>Teach by Learning</span>
+        </a>
+        <p class="lfoot__tag">One percent better, every day.</p>
+      </div>
+      <nav class="lfoot__col" aria-labelledby="footExplore">
+        <h2 id="footExplore">Explore</h2>
+        <a href="growth.html">Growth</a>
+        <a href="how-we-help.html">How We Help</a>
+        <a href="companies.html">Companies</a>
+        <a href="donate.html">Donate</a>
+        <a href="stream-platform/communities.html">Communities</a>
+      </nav>
+      <nav class="lfoot__col" aria-labelledby="footLegal">
+        <h2 id="footLegal">Legal</h2>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Service</a>
+      </nav>
+    </div>
+    <p class="lfoot__copy">© 2026 Teach by Learning. All rights reserved.</p>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/rough-notation@0.5.1/lib/rough-notation.iife.js"></script>
+  <script src="landing.js?v=10"></script>
+</body>
+</html>

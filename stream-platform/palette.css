@@ -83,6 +83,9 @@
   --pen: #1f3f94;                /* ballpoint ink: notes, underlines, circles */
   --pen-red: #c0392b;            /* corrections, crossed-out text */
   --highlighter: rgb(255 226 74 / .55);
+  --note-yellow: #fff1a6;         /* sticky notes (donate.html) */
+  --note-pink: #ffd9e1;
+  --note-green: #d4f0d2;
 
   /* Fixed: third-party brand colors and the QR code background */
   --strava: #fc4c02;
@@ -191,6 +194,7 @@
   --chip-sat: 25%; --chip-light: 22%; --chip-ink-sat: 55%; --chip-ink-light: 78%;
   --paper: #241b15; --desk: #140f0b; --rule-line: rgb(150 180 230 / .14); --margin-line: rgb(230 110 110 / .4);
   --wire: #8c7a6a; --wire-shade: #4d4036; --wire-hole: #0e0a07; --tape: rgb(200 180 110 / .35); --pen: #9fbaf5; --pen-red: #f08a7e; --highlighter: rgb(230 190 60 / .3);
+  --note-yellow: #4a3f1c; --note-pink: #4a2730; --note-green: #253d29;
 }
 
 [data-palette="midnight"] {
@@ -205,4 +209,5 @@
   --chip-sat: 25%; --chip-light: 22%; --chip-ink-sat: 60%; --chip-ink-light: 78%;
   --paper: #1a1e26; --desk: #0c0e12; --rule-line: rgb(140 170 230 / .14); --margin-line: rgb(230 110 110 / .4);
   --wire: #7c8598; --wire-shade: #434a57; --wire-hole: #07080b; --tape: rgb(200 190 120 / .3); --pen: #9cbcff; --pen-red: #f28b82; --highlighter: rgb(230 200 60 / .28);
+  --note-yellow: #433b1e; --note-pink: #43262f; --note-green: #233a2a;
 }

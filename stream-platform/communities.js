@@ -54,7 +54,6 @@ const ICONS = {
   play: ico('<path d="M7 5l8 5-8 5z"/>'),
   pulse: ico('<path d="M2 10h3.5l2-5 4 10 2-5H18"/>'),
   trash: ico('<path d="M4 6h12M8 6V4h4v2M5.5 6l1 11h7l1-11"/>'),
-  grid: ico('<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/>'),
   text: ico('<path d="M4 5h12M4 9h12M4 13h8"/>'),
   up: ico('<path d="M5 12l5-5 5 5"/>'),
   live: ico('<circle cx="10" cy="10" r="2"/><path d="M6.5 6.5a5 5 0 0 0 0 7M13.5 6.5a5 5 0 0 1 0 7M4 4a8.5 8.5 0 0 0 0 12M16 4a8.5 8.5 0 0 1 0 12"/>'),
@@ -663,21 +662,6 @@ function communityGridHTML() {
 }
 
 // ---------- Views ----------
-function renderSidenav() {
-  const item = (href, active, icon, hue, name, sub, live) => `
-    <li><a class="channel ${active ? "is-active" : ""}" href="${href}" title="${name}" ${active ? 'aria-current="page"' : ""}>
-      <span class="channel__avatar skill-icon" ${hue == null ? "" : `style="--hue:${hue}"`}>${icon}</span>
-      <div class="channel__info"><p class="channel__name">${name}</p><p class="channel__game">${sub}</p></div>
-      ${live ? `<span class="channel__viewers"><span class="live-dot"></span>${live}</span>` : ""}
-    </a></li>`;
-  $("#skillNav").innerHTML =
-    item("#", !view.skill, ICONS.grid, null, "All communities", "Discover & request", LIVE_STREAMS.length) +
-    SKILLS.map((s) =>
-      item(skillHref(s.id), view.skill?.id === s.id, s.icon, s.hue, s.name,
-        isJoined(s.id) ? "Joined" : s.subs.join(", "), liveIn(s.id).length)
-    ).join("");
-}
-
 function renderHub() {
   document.title = "Communities · Stream Platform";
   const popular = allPosts().filter((p) => isPublic(p) && p.kind === "progress").sort(byPopular).slice(0, 8);
@@ -833,7 +817,6 @@ function renderPermalink() {
 }
 
 function render() {
-  renderSidenav();
   if (view.mode === "group") renderGroup();
   else if (view.mode === "invite") renderInvite();
   else if (view.mode === "challenge") renderChallenge();
@@ -1287,7 +1270,6 @@ Watermark.bind(main, async () => {
   refreshAttachments();
 });
 
-$("#collapseBtn").addEventListener("click", () => document.body.classList.toggle("side-collapsed"));
 window.addEventListener("hashchange", route);
 
 // Coming back from Strava's consent screen (api/strava.js adds strava=connected|error).

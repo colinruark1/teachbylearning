@@ -407,7 +407,7 @@ function postCard(p, showSkill = view.mode === "hub" || view.mode === "post") {
     <header class="post__head">
       ${avatar(p.user, p.hue)}
       <div class="post__who">
-        <p><strong>${esc(p.user)}</strong>${showSkill ? ` in <a href="${skillHref(s.id)}">${s.name}</a>` : ""}</p>
+        <p><strong>${esc(p.user)}</strong>${showSkill && s ? ` in <a href="${skillHref(s.id)}">${s.name}</a>` : ""}</p>
         <p class="post__meta">${p.challenge ? "Daily challenge" : esc(p.sub)} · ${timeAgo(p.t)}</p>
         ${audienceHTML(p)}
       </div>
@@ -638,8 +638,9 @@ function communityGridHTML() {
 // ---------- Views ----------
 function renderHub() {
   document.title = "Communities · WhatIfThatsThePoint.com";
-  const popular = allPosts().filter((p) => isPublic(p) && p.kind === "progress").sort(byPopular).slice(0, 8);
-  const discussions = allPosts().filter((p) => isPublic(p) && p.kind === "thread").sort((a, b) => lastActivity(b) - lastActivity(a)).slice(0, 6);
+  const posts = allPosts().filter((p) => isPublic(p) && skillById(p.skill));
+  const popular = posts.filter((p) => p.kind === "progress").sort(byPopular).slice(0, 8);
+  const discussions = posts.filter((p) => p.kind === "thread").sort((a, b) => lastActivity(b) - lastActivity(a)).slice(0, 6);
   const live = [...LIVE_STREAMS].sort((a, b) => b.viewers - a.viewers).slice(0, 4);
 
   main.innerHTML = `

@@ -31,11 +31,19 @@ const SKILLS = [
     subs: ["Preparing Meals", "Learning Recipes", "Baking"],
     icon: ico('<path d="M3.5 9h13v5a3 3 0 0 1-3 3h-7a3 3 0 0 1-3-3z"/><path d="M1.5 9h17"/><path d="M7 6.5c0-1 1-1 1-2.5M10 6.5c0-1 1-1 1-2.5M13 6.5c0-1 1-1 1-2.5"/>'),
   },
+  /* Public Speaking is paused.
   {
     id: "speaking", name: "Public Speaking", hue: 215, defaultTab: "progress", challenges: true, challengeMedia: true, challengeAudio: true,
     blurb: "Presenting, speaking confidently",
     subs: ["Presenting", "Speaking Confidently"],
     icon: ico('<rect x="7" y="2" width="6" height="10" rx="3"/><path d="M4 9a6 6 0 0 0 12 0M10 15v3M7 18h6"/>'),
+  },
+  */
+  {
+    id: "owner-challenge", name: "Owner's Challenge", hue: 295, defaultTab: "progress", challenges: true,
+    blurb: "A daily skill handpicked by the owner for entrepreneurs and anyone looking to grow.",
+    subs: ["Skill Building", "Entrepreneurship", "Personal Growth"],
+    icon: ico('<circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3.5"/><path d="M10 10l7-7M13 3h4v4"/>'),
   },
   {
     id: "instrument", name: "Playing an Instrument", hue: 45, defaultTab: "progress",

@@ -66,8 +66,13 @@ const sectionList = (steps) =>
   `<ol class="run-plan">${steps.map((s) => `<li>${timeTag(s.minutes)}<span>${esc(s.text)}</span></li>`).join("")}</ol>`;
 
 function challengeHTML(s) {
+  const owner = s.id === "owner-challenge";
+  const emailLink = `<a class="link-btn challenge__email" href="settings.html#email-reminders">${owner ? "Get Owner's Challenge by email" : "Get daily challenges by email"}</a>`;
   const c = challenges[s.id];
-  if (!c) return "";
+  if (!c) return owner ? `<div class="challenge"><div class="challenge__text">
+    ${challengeDay && challengeInfo.userId && !challengeError ? `<p>No challenge has been posted for today.</p>` : ""}
+    ${emailLink}
+  </div></div>` : "";
   const done = challengeInfo.done[s.id];
   const started = !done && savedRun(s.id)?.day === challengeDay && savedRun(s.id).phase !== "before";
   return `<section class="challenge" aria-labelledby="challengeTitle">
@@ -75,7 +80,7 @@ function challengeHTML(s) {
       <p class="challenge__label">Today's challenge ${timeTag(totalMinutes(c.steps))}</p>
       <h2 class="challenge__title" id="challengeTitle">${esc(c.title)}</h2>
       ${c.body ? `<p class="challenge__body">${esc(c.body)}</p>` : ""}
-      <a class="link-btn challenge__email" href="settings.html#email-reminders">Get daily challenges by email</a>
+      ${emailLink}
     </div>
     ${done
       ? `<a class="btn btn--secondary challenge__go" href="#post=${done}">Done ✓ See your response</a>`

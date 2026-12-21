@@ -132,9 +132,9 @@ const PROOF_LABELS = { photo: "Photo", link: "Link", text: "Paste it" };
 
 const communityById = (id) => (id ? SKILLS.find((s) => s.id === id) || null : null);
 
-// The community a commitment shares to: its saved choice ("none" = private), else the habit's default.
+// A saved choice of "none" or a retired community keeps the check-in private.
 const commitmentCommunity = (c) =>
-  c.community === "none" ? null : communityById(c.community) || communityById(habitById(c.habit)?.skill);
+  communityById(c.community || habitById(c.habit)?.skill);
 
 // The summary and proof go in the post body. Reflections are shared separately as notes.
 const checkinPostBody = (h, checkin) => {

@@ -644,6 +644,7 @@ function renderHub() {
   const live = [...LIVE_STREAMS].sort((a, b) => b.viewers - a.viewers).slice(0, 4);
 
   main.innerHTML = `
+    ${challengeSlotHTML(skillById(OWNER_CHALLENGE_ID), true)}
     <section class="learn-hero">
       <p class="learn-hero__eyebrow">Communities</p>
       <h1 class="learn-hero__title">Learn anything, alongside people learning it too.</h1>
@@ -698,7 +699,7 @@ function renderActivity() {
   const posts = shared.filter((p) => p.visibility === "public" && !p.mine && skillById(p.skill))
     .sort((a, b) => b.t - a.t);
   const communities = SKILLS.filter((s) => isJoined(s.id));
-  main.innerHTML = `<div class="learn-cols">
+  main.innerHTML = `${challengeSlotHTML(skillById(OWNER_CHALLENGE_ID), true)}<div class="learn-cols">
     <section class="shelf">
       <div class="shelf__head">
         <h1 class="shelf__title">Community activity</h1>
@@ -756,7 +757,7 @@ function renderSkill() {
       ${s.subs.map((t) => `<a class="chip ${sub === t ? "is-active" : ""}" href="${subHref(t)}">${esc(t)}</a>`).join("")}
     </nav>`}
 
-    <div id="challengeSlot">${challengeHTML(s)}</div>
+    ${challengeSlotHTML(s)}
 
     <section class="shelf">
       <h2 class="shelf__title">${live.length ? `<span class="live-dot"></span> ` : ""}Live now${sub ? ` in ${esc(sub)}` : ""}</h2>

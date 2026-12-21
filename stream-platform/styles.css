@@ -1145,6 +1145,8 @@ body.side-collapsed #collapseBtn svg { transform: scaleX(-1); }
   margin-top: 16px; padding: 16px; border-radius: 8px;
   background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent);
 }
+.challenge--featured { padding: clamp(16px, 3vw, 28px); background: var(--bg-alt); }
+.challenge__name { font-size: clamp(22px, 3vw, 28px); font-weight: 800; line-height: 1.2; }
 .challenge__text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .challenge__go { flex-shrink: 0; height: 36px; padding: 0 16px; }
 .challenge__label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; color: var(--text-muted); }

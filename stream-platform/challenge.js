@@ -2,6 +2,7 @@
 // api/communities.js (`challenges`) + lib/challenges.js.
 //
 //   the card          at the top of a community: today's challenge and "Start the Challenge"
+//                     Owner's Challenge is also featured on the activity and browse views
 //   the Daily challenge tab   everyone's responses (#skill=<id>&tab=challenge)
 //   #challenge=<skill>        doing the challenge, in three phases:
 //       before   what you already know, or any thoughts before starting
@@ -23,6 +24,7 @@ let challengeError = "";
 let run = null;            // the run on screen (see newRun)
 let runTicker = null;
 
+const OWNER_CHALLENGE_ID = "owner-challenge";
 const MAX_VIDEO_MB = 50;
 const VIDEO_TYPES = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
 const PHOTO_ACCEPT = "image/*,.heic,.heif";
@@ -33,7 +35,7 @@ function localDay(d = new Date()) {
 }
 
 // Loads today's challenges, once per local day. Fills in only the challenge card, so a
-// half-written post isn't lost. On failure the card stays hidden and the next visit retries.
+// half-written post isn't lost. On failure the next visit retries.
 async function loadChallenges() {
   const day = localDay();
   if (challengeDay === day) return;
@@ -54,9 +56,13 @@ async function loadChallenges() {
   refreshChallengeCard();
 }
 
+function challengeSlotHTML(s, featured = false) {
+  return `<div id="challengeSlot" data-skill="${s.id}"${featured ? " data-featured" : ""}>${challengeHTML(s, featured)}</div>`;
+}
+
 function refreshChallengeCard() {
-  const el = $("#challengeSlot");
-  if (el && view.skill) el.innerHTML = challengeHTML(view.skill);
+  const slot = $("#challengeSlot");
+  if (slot) slot.innerHTML = challengeHTML(skillById(slot.dataset.skill), slot.hasAttribute("data-featured"));
 }
 
 const challengeHref = (id) => `#challenge=${encodeURIComponent(id)}`;
@@ -65,26 +71,35 @@ const timeTag = (m) => `<span class="time-tag">${ICONS.clock}${m < 60 ? `${m} mi
 const sectionList = (steps) =>
   `<ol class="run-plan">${steps.map((s) => `<li>${timeTag(s.minutes)}<span>${esc(s.text)}</span></li>`).join("")}</ol>`;
 
-function challengeHTML(s) {
-  const owner = s.id === "owner-challenge";
-  const emailLink = `<a class="link-btn challenge__email" href="settings.html#email-reminders">${owner ? "Get Owner's Challenge by email" : "Get daily challenges by email"}</a>`;
+function challengeHTML(s, featured) {
+  const owner = s.id === OWNER_CHALLENGE_ID;
   const c = challenges[s.id];
-  if (!c) return owner ? `<div class="challenge"><div class="challenge__text">
-    ${challengeDay && challengeInfo.userId && !challengeError ? `<p>No challenge has been posted for today.</p>` : ""}
-    ${emailLink}
-  </div></div>` : "";
-  const done = challengeInfo.done[s.id];
-  const started = !done && savedRun(s.id)?.day === challengeDay && savedRun(s.id).phase !== "before";
-  return `<section class="challenge" aria-labelledby="challengeTitle">
-    <div class="challenge__text">
-      <p class="challenge__label">Today's challenge ${timeTag(totalMinutes(c.steps))}</p>
-      <h2 class="challenge__title" id="challengeTitle">${esc(c.title)}</h2>
-      ${c.body ? `<p class="challenge__body">${esc(c.body)}</p>` : ""}
-      ${emailLink}
-    </div>
-    ${done
+  if (!c && !owner) return "";
+
+  let action = "";
+  if (c) {
+    const done = challengeInfo.done[s.id];
+    const saved = done ? null : savedRun(s.id);
+    const started = saved?.day === challengeDay && saved.phase !== "before";
+    action = done
       ? `<a class="btn btn--secondary challenge__go" href="#post=${done}">Done ✓ See your response</a>`
-      : `<a class="btn btn--primary challenge__go" href="${challengeHref(s.id)}">${started ? "Continue the Challenge" : "Start the Challenge"}</a>`}
+      : `<a class="btn btn--primary challenge__go" href="${challengeHref(s.id)}">${started ? "Continue the Challenge" : "Start the Challenge"}</a>`;
+  } else if (featured) {
+    action = `<a class="btn btn--secondary challenge__go" href="${skillHref(s.id)}">Visit the community</a>`;
+  }
+
+  const empty = challengeDay && challengeInfo.userId && !challengeError;
+  return `<section class="challenge${featured ? " challenge--featured" : ""}" ${featured || c ? 'aria-labelledby="challengeTitle"' : 'aria-label="Daily challenge"'}>
+    <div class="challenge__text">
+      ${featured ? `<h2 class="challenge__name" id="challengeTitle">${esc(s.name)}</h2>` : ""}
+      ${c ? `<p class="challenge__label">Today's challenge ${timeTag(totalMinutes(c.steps))}</p>
+        ${featured ? `<h3 class="challenge__title">${esc(c.title)}</h3>` : `<h2 class="challenge__title" id="challengeTitle">${esc(c.title)}</h2>`}
+        ${c.body ? `<p class="challenge__body">${esc(c.body)}</p>` : ""}`
+        : `${featured ? `<p class="challenge__body">${esc(s.blurb)}</p>` : ""}
+           ${empty ? `<p class="muted">No challenge has been posted for today.</p>` : ""}`}
+      <a class="link-btn challenge__email" href="settings.html#email-reminders">${owner ? "Get Owner's Challenge by email" : "Get daily challenges by email"}</a>
+    </div>
+    ${action}
   </section>`;
 }
 

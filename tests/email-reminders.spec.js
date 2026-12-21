@@ -141,24 +141,34 @@ test("admins can publish a daily recommendation for members to complete", async 
   const { rows: [archived] } = await pool.query(
     "insert into community_post (user_id, skill, sub, body) values ($1, 'speaking', 'Presenting', 'My saved speaking practice.') returning id", [uid]);
   try {
-    await page.goto("/stream-platform/communities.html#browse");
-    await expect(page.getByRole("heading", { name: "Owner's Challenge" })).toBeVisible();
+    await pool.query("insert into community_member (user_id, skill) values ($1, 'writing')", [uid]);
+    const featured = page.locator("#learnMain > :first-child").getByRole("region", { name: "Owner's Challenge" });
+    await page.goto("/stream-platform/communities.html");
+    await expect(page.getByRole("heading", { name: "Community activity" })).toBeVisible();
+    await expect(featured.getByRole("heading", { name: "Create a feedback loop" })).toBeVisible();
+
+    await page.getByRole("link", { name: "Browse all communities" }).click();
+    await expect(page.getByRole("heading", { name: "All communities" })).toBeVisible();
+    await expect(featured.getByRole("heading", { name: "Create a feedback loop" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Public Speaking" })).toHaveCount(0);
     await expect(page.getByText("My saved speaking practice.")).toHaveCount(0);
     await page.goto(`/stream-platform/communities.html#post=${archived.id}`);
     await expect(page.getByText("My saved speaking practice.")).toBeVisible();
 
-    await page.goto("/stream-platform/communities.html#skill=owner-challenge");
-    await expect(page.getByRole("heading", { name: "Create a feedback loop" })).toBeVisible();
-    await page.getByRole("link", { name: "Start the Challenge" }).click();
+    await page.goto("/stream-platform/communities.html#browse");
+    await featured.getByRole("link", { name: "Start the Challenge" }).click();
     await page.getByRole("button", { name: "Start the timer" }).click();
     await page.getByLabel("Your work").fill("What did you expect to happen after signing up?");
     await page.getByRole("button", { name: "Done Early?" }).click();
     await page.getByRole("button", { name: "Submit", exact: true }).click();
     await expect(page.getByRole("link", { name: "Done ✓ See your response" })).toBeVisible();
+    await page.goto("/stream-platform/communities.html");
+    await expect(featured.getByRole("link", { name: "Done ✓ See your response" })).toBeVisible();
   } finally {
     await pool.query("delete from daily_challenge where skill = 'owner-challenge' and day = $1", [date]);
   }
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Owner's Challenge" }).getByText("No challenge has been posted for today.")).toBeVisible();
 });
 
 test("emails escape what members and admins typed", () => {

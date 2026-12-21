@@ -2,6 +2,7 @@
 // api/communities.js (`challenges`) + lib/challenges.js.
 //
 //   the card          at the top of a community: today's challenge and "Start the Challenge"
+//                     Owner's Challenge is also featured on the activity and browse views
 //   the Daily challenge tab   everyone's responses (#skill=<id>&tab=challenge)
 //   #challenge=<skill>        doing the challenge, in three phases:
 //       before   what you already know, or any thoughts before starting
@@ -16,13 +17,14 @@
 // Loaded before communities.js, and calls its helpers ($, esc, view, render, toast,
 // communityApi, …) only once the page runs, like groups.js.
 
-let challenges = {};       // community id → { title, body, steps: [{ text, minutes }] } for challengeDay
+let challenges = {};       // community id → { title, body, steps: [{ text, minutes, record? }] } for challengeDay
 let challengeDay = null;   // the local date they were loaded for
 let challengeInfo = { done: {}, credit: {}, video: false, userId: null }; // rest of GET challenges
 let challengeError = "";
 let run = null;            // the run on screen (see newRun)
 let runTicker = null;
 
+const OWNER_CHALLENGE_ID = "owner-challenge";
 const MAX_VIDEO_MB = 50;
 const VIDEO_TYPES = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
 const PHOTO_ACCEPT = "image/*,.heic,.heif";
@@ -33,7 +35,7 @@ function localDay(d = new Date()) {
 }
 
 // Loads today's challenges, once per local day. Fills in only the challenge card, so a
-// half-written post isn't lost. On failure the card stays hidden and the next visit retries.
+// half-written post isn't lost. On failure the next visit retries.
 async function loadChallenges() {
   const day = localDay();
   if (challengeDay === day) return;
@@ -54,9 +56,13 @@ async function loadChallenges() {
   refreshChallengeCard();
 }
 
+function challengeSlotHTML(s, featured = false) {
+  return `<div id="challengeSlot" data-skill="${s.id}"${featured ? " data-featured" : ""}>${challengeHTML(s, featured)}</div>`;
+}
+
 function refreshChallengeCard() {
-  const el = $("#challengeSlot");
-  if (el && view.skill) el.innerHTML = challengeHTML(view.skill);
+  const slot = $("#challengeSlot");
+  if (slot) slot.innerHTML = challengeHTML(skillById(slot.dataset.skill), slot.hasAttribute("data-featured"));
 }
 
 const challengeHref = (id) => `#challenge=${encodeURIComponent(id)}`;
@@ -65,21 +71,35 @@ const timeTag = (m) => `<span class="time-tag">${ICONS.clock}${m < 60 ? `${m} mi
 const sectionList = (steps) =>
   `<ol class="run-plan">${steps.map((s) => `<li>${timeTag(s.minutes)}<span>${esc(s.text)}</span></li>`).join("")}</ol>`;
 
-function challengeHTML(s) {
+function challengeHTML(s, featured) {
+  const owner = s.id === OWNER_CHALLENGE_ID;
   const c = challenges[s.id];
-  if (!c) return "";
-  const done = challengeInfo.done[s.id];
-  const started = !done && savedRun(s.id)?.day === challengeDay && savedRun(s.id).phase !== "before";
-  return `<section class="challenge" aria-labelledby="challengeTitle">
-    <div class="challenge__text">
-      <p class="challenge__label">Today's challenge ${timeTag(totalMinutes(c.steps))}</p>
-      <h2 class="challenge__title" id="challengeTitle">${esc(c.title)}</h2>
-      ${c.body ? `<p class="challenge__body">${esc(c.body)}</p>` : ""}
-      <a class="link-btn challenge__email" href="settings.html#email-reminders">Get daily challenges by email</a>
-    </div>
-    ${done
+  if (!c && !owner) return "";
+
+  let action = "";
+  if (c) {
+    const done = challengeInfo.done[s.id];
+    const saved = done ? null : savedRun(s.id);
+    const started = saved?.day === challengeDay && saved.phase !== "before";
+    action = done
       ? `<a class="btn btn--secondary challenge__go" href="#post=${done}">Done ✓ See your response</a>`
-      : `<a class="btn btn--primary challenge__go" href="${challengeHref(s.id)}">${started ? "Continue the Challenge" : "Start the Challenge"}</a>`}
+      : `<a class="btn btn--primary challenge__go" href="${challengeHref(s.id)}">${started ? "Continue the Challenge" : "Start the Challenge"}</a>`;
+  } else if (featured) {
+    action = `<a class="btn btn--secondary challenge__go" href="${skillHref(s.id)}">Visit the community</a>`;
+  }
+
+  const empty = challengeDay && challengeInfo.userId && !challengeError;
+  return `<section class="challenge${featured ? " challenge--featured" : ""}" ${featured || c ? 'aria-labelledby="challengeTitle"' : 'aria-label="Daily challenge"'}>
+    <div class="challenge__text">
+      ${featured ? `<h2 class="challenge__name" id="challengeTitle">${esc(s.name)}</h2>` : ""}
+      ${c ? `<p class="challenge__label">Today's challenge ${timeTag(totalMinutes(c.steps))}</p>
+        ${featured ? `<h3 class="challenge__title">${esc(c.title)}</h3>` : `<h2 class="challenge__title" id="challengeTitle">${esc(c.title)}</h2>`}
+        ${c.body ? `<p class="challenge__body">${esc(c.body)}</p>` : ""}`
+        : `${featured ? `<p class="challenge__body">${esc(s.blurb)}</p>` : ""}
+           ${empty ? `<p class="muted">No challenge has been posted for today.</p>` : ""}`}
+      <a class="link-btn challenge__email" href="settings.html#email-reminders">${owner ? "Get Owner's Challenge by email" : "Get daily challenges by email"}</a>
+    </div>
+    ${action}
   </section>`;
 }
 
@@ -106,13 +126,22 @@ function challengeTabHTML(s, posts) {
     </section>`).join("");
 }
 
-// The challenge and the member's notes, on a response's post card.
+function challengePromptHTML(challenge) {
+  return `<details class="challenge-notes">
+    <summary>Daily challenge: ${esc(challenge.title)}</summary>
+    ${challenge.day ? `<p class="muted">${esc(challenge.day)}</p>` : ""}
+    ${challenge.details ? `<p>${esc(challenge.details)}</p>` : ""}
+    ${challenge.steps?.length ? sectionList(challenge.steps) : ""}
+  </details>`;
+}
+
+// Shared notes are open on the post. Private notes are only available to the author.
 function challengeNotesHTML(p) {
   const c = p.challenge;
   const list = (title, items) => items.length ? `<h4>${title}</h4><ul>${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
   const notes = `${c.before ? `<h4>Before starting</h4><p>${esc(c.before)}</p>` : ""}${list("Questions that came to mind", c.questions)}${list("Ideas", c.ideas)}`;
   if (!notes) return "";
-  return `<details class="challenge-notes"><summary>Notes${p.mine && !c.shareNotes ? " (only you see these)" : ""}</summary>${notes}</details>`;
+  return `<details class="challenge-notes" ${c.shareNotes ? "open" : ""}><summary>Challenge notes${p.mine && !c.shareNotes ? " (only you see these)" : ""}</summary>${notes}</details>`;
 }
 
 // ---------- A run: its state, saved in this browser ----------
@@ -172,6 +201,7 @@ function stopClock() {
   run.since = null;
 }
 function goToStep(i) {
+  stopRecording();
   if (run.since) stopClock();
   run.phase = i < run.steps.length ? "work" : "finish";
   run.step = Math.min(i, run.steps.length - 1);
@@ -182,7 +212,7 @@ function goToStep(i) {
 
 // ---------- Voice recording (communities with `challengeAudio`) ----------
 // Recorded in the browser at a low speech bitrate, so it's small enough to send through our API
-// with the rest of the response. It keeps going when the member moves between sections.
+// with the rest of the response. Leaving the recording section stops and keeps the take.
 const MAX_REC_SEC = 10 * 60;
 const MAX_REC_BYTES = 2_900_000; // a little under MAX_AUDIO_BYTES in lib/http.js
 // MP4 first: every browser plays it. Firefox only records WebM.
@@ -192,12 +222,22 @@ let recording = null; // finished: { blob, src, sec }
 
 const canRecord = () => Boolean(window.MediaRecorder && navigator.mediaDevices?.getUserMedia);
 const recSec = () => Math.round((Date.now() - rec.startedAt) / 1000);
+const recordingStep = () => run.steps.findIndex((step) => step.record === true);
+const inRecordingPhase = () => {
+  const step = recordingStep();
+  return step === -1 ? run.phase === "finish" : run.phase === "work" && run.step === step;
+};
 
 function audioHTML(src, sec) {
   return `<div class="audio"><audio src="${esc(src)}" controls preload="none"></audio>${sec ? `<span class="muted">${clock(sec * 1000)}</span>` : ""}</div>`;
 }
 
 function recorderHTML() {
+  if (!inRecordingPhase()) {
+    if (rec) return `<p class="muted">Saving your recording…</p>`;
+    if (recording) return audioHTML(recording.src, recording.sec);
+    return `<p class="muted">You can record in section ${recordingStep() + 1}.</p>`;
+  }
   if (!canRecord()) return `<p class="muted">This browser can't record audio. Try the latest Chrome, Safari, Edge or Firefox.</p>`;
   if (rec) {
     return `<div class="recorder__row"><span class="recorder__live"><span class="live-dot"></span> Recording <b id="recClock">${clock(recSec() * 1000)}</b></span>
@@ -212,7 +252,7 @@ function recorderHTML() {
     <span class="muted">Up to ${MAX_REC_SEC / 60} minutes. It stays in this tab until you submit.</span></div>`;
 }
 const recorderPanel = (s) => s.challengeAudio
-  ? `<section class="panel run__panel"><h3 class="run-notes__title">Record yourself</h3><div class="recorder" id="recorderSlot">${recorderHTML()}</div></section>` : "";
+  ? `<section class="panel run__panel"><h3 class="run-notes__title">${inRecordingPhase() ? "Record yourself" : "Your recording"}</h3><div class="recorder" id="recorderSlot">${recorderHTML()}</div></section>` : "";
 function refreshRecorder() {
   const el = $("#recorderSlot");
   if (el) el.innerHTML = recorderHTML();
@@ -220,8 +260,9 @@ function refreshRecorder() {
 
 let micPending = false;
 async function startRecording() {
-  if (rec || micPending) return;
+  if (rec || micPending || !inRecordingPhase()) return;
   if (recording && !confirm("Record again? This replaces your current recording.")) return;
+  const startedRun = run;
   micPending = true;
   let stream;
   try {
@@ -232,7 +273,7 @@ async function startRecording() {
     micPending = false;
   }
   const release = () => stream.getTracks().forEach((t) => t.stop());
-  if (view.mode !== "challenge" || !view.skill.challengeAudio) return release(); // left while the permission prompt was up
+  if (view.mode !== "challenge" || !view.skill.challengeAudio || run !== startedRun || !inRecordingPhase()) return release();
   const mimeType = REC_TYPES.find((t) => MediaRecorder.isTypeSupported(t));
   const r = { stream, chunks: [], bytes: 0, startedAt: Date.now() };
   try {
@@ -380,7 +421,7 @@ function workHTML(s) {
         <button type="button" class="btn" data-challenge="next" id="runNext"></button>
       </div>
     </section>
-    ${recorderPanel(s)}
+    ${inRecordingPhase() ? recorderPanel(s) : ""}
     ${s.challengeMedia ? "" : `<section class="panel run__panel">${workField(s, "Your work")}</section>`}
     ${notesHTML()}
     <div class="run__bar"><button type="button" class="link-btn" data-challenge="restart">Start over</button></div>`;
@@ -420,7 +461,7 @@ function uploadHTML(s) {
       <li><b>Photos:</b> JPEG, PNG, WebP, GIF or HEIC, up to ${MAX_MEDIA}. iPhone HEIC photos are converted for you.</li>
       <li><b>Video:</b> ${video
         ? `one MP4, MOV or WebM file, up to ${MAX_VIDEO_MB} MB. It counts as one of your ${MAX_MEDIA} files.`
-        : `uploads aren't available yet. ${s.challengeAudio ? "Record your voice above" : "You can paste a link to your video below"} instead.`}</li>
+        : `uploads aren't available yet. ${s.challengeAudio ? "You can submit a voice recording instead." : "You can paste a link to your video below instead."}`}</li>
       <li>Files aren't saved until you submit, so add them last.</li>
     </ul>
     ${s.watermark ? Watermark.html() : ""}
@@ -499,6 +540,7 @@ async function submitRun(form) {
   const photos = draft.media.filter((m) => m.type === "image");
   const video = draft.media.find((m) => m.type === "video");
   if (rec) return toast("Stop your recording first, then submit.");
+  if (micPending) return toast("Finish the microphone prompt first.");
   const audio = recording;
   if (!sent.work.trim() && !draft.media.length && !audio) return toast(s.challengeAudio ? "Record yourself, upload your work, or write something about it."
     : s.challengeMedia ? "Upload your work, or write something about it." : "Add your work before submitting.");

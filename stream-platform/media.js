@@ -75,10 +75,9 @@ function checkVideo(url) {
 
 /* ---------- Watermarks ---------- */
 // Communities with `watermark: true` (skills.js) and habits with `proof.watermark` (habits.js)
-// let members stamp their photos before upload. The mark is drawn into the JPEG, so only the
-// stamped copy ever reaches the server. Pages keep each photo's clean copy (from downscale) and
-// call stamp() on it again whenever the settings change, so previews match what gets posted.
-// Settings { on, text, style: corner|tiled } are remembered per browser (localStorage tbl.watermark).
+// let members stamp their photos before upload. The mark is drawn into the shared JPEG.
+// Pages keep a clean copy to redraw previews when settings change and save privately for the author.
+// Settings { on, text } are remembered per browser (localStorage tbl.watermark).
 const Watermark = (() => {
   const KEY = "tbl.watermark";
   const MAX = 60;
@@ -95,7 +94,6 @@ const Watermark = (() => {
     return {
       on: v.on === true,
       text: typeof v.text === "string" ? v.text.trim().slice(0, MAX) : "",
-      style: v.style === "tiled" ? "tiled" : "corner",
     };
   }
 
@@ -120,7 +118,7 @@ const Watermark = (() => {
   }
 
   // Draws the watermark on a JPEG data URL and returns a new one, the same size.
-  async function draw(src, { text, style }) {
+  async function draw(src, { text }) {
     const im = await loadDataUrl(src);
     const w = im.naturalWidth, h = im.naturalHeight;
     const cv = document.createElement("canvas");
@@ -130,39 +128,34 @@ const Watermark = (() => {
     ctx.drawImage(im, 0, 0);
     ctx.fillStyle = token("--on-media");
     ctx.shadowColor = token("--media-shadow");
-    const short = Math.min(w, h);
-
-    if (style === "tiled") {
-      // Rows of faint, slanted text across the whole photo: much harder to crop or paint out.
-      const size = Math.max(14, Math.round(short * 0.045));
-      ctx.font = fontFor(600, size);
-      ctx.globalAlpha = 0.35;
-      ctx.shadowBlur = size * 0.15;
-      const step = ctx.measureText(text).width + size * 3;
-      const rowH = size * 4;
-      const r = Math.hypot(w, h) / 2 + step;
-      ctx.translate(w / 2, h / 2);
-      ctx.rotate(-Math.PI / 6);
-      for (let y = -r, row = 0; y < r; y += rowH, row++) {
-        for (let x = -r + (row % 2) * (step / 2); x < r; x += step) ctx.fillText(text, x, y);
+    const shortSide = Math.min(w, h);
+    const size = Math.max(10, Math.round(shortSide * 0.045));
+    const maxWidth = shortSide * 0.75;
+    ctx.font = fontFor(600, size);
+    const textWidth = Math.min(ctx.measureText(text).width, maxWidth);
+    const columnWidth = textWidth + size * 3;
+    const rowHeight = size * 4;
+    const radius = Math.hypot(w, h) / 2;
+    const rows = Math.ceil(radius / rowHeight);
+    const columns = Math.ceil(radius / columnWidth);
+    ctx.globalAlpha = 0.65;
+    ctx.shadowBlur = size * 0.15;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(-Math.PI / 6);
+    // Keep one full name in the center and stagger the rows around it.
+    for (let row = -rows; row <= rows; row++) {
+      const offset = row % 2 ? columnWidth / 2 : 0;
+      for (let column = -columns; column <= columns; column++) {
+        ctx.fillText(text, column * columnWidth + offset, row * rowHeight, maxWidth);
       }
-    } else {
-      // One signature in the bottom-right corner, shrunk to fit narrow photos.
-      let size = Math.max(14, Math.round(short * 0.04));
-      const pad = () => Math.round(size * 0.8);
-      ctx.font = fontFor(700, size);
-      while (size > 10 && ctx.measureText(text).width > w - 2 * pad()) ctx.font = fontFor(700, --size);
-      ctx.globalAlpha = 0.85;
-      ctx.shadowBlur = size * 0.3;
-      ctx.textAlign = "right";
-      ctx.fillText(text, w - pad(), h - pad());
     }
     return cv.toDataURL("image/jpeg", 0.85);
   }
 
   // The photo to upload: stamped if watermarks are on, else the clean copy unchanged.
-  const stamp = (src) => {
-    const v = get();
+  const stamp = (src, v = get()) => {
     return v.on ? draw(src, v) : Promise.resolve(src);
   };
 
@@ -173,10 +166,6 @@ const Watermark = (() => {
       <label class="watermark__toggle"><input type="checkbox" data-wm="on" ${v.on ? "checked" : ""} /> Watermark my photos</label>
       <span class="watermark__opts" ${v.on ? "" : "hidden"}>
         <input class="field" data-wm="text" maxlength="${MAX}" value="${attr(v.text)}" placeholder="© Your name" aria-label="Watermark text" />
-        <select class="field" data-wm="style" aria-label="Watermark style">
-          <option value="corner" ${v.style === "corner" ? "selected" : ""}>In the corner</option>
-          <option value="tiled" ${v.style === "tiled" ? "selected" : ""}>Across the photo</option>
-        </select>
       </span>
     </fieldset>`;
   }
@@ -193,15 +182,13 @@ const Watermark = (() => {
       if (el.dataset.wm === "on") {
         set({ on: el.checked });
         box.querySelector(".watermark__opts").hidden = !el.checked;
-      } else if (el.dataset.wm === "style") set({ style: el.value });
-      else set({ text: el.value });
+      } else set({ text: el.value });
       // Keep every copy of the controls on the page in step (Today can show several forms).
       const v = saved();
       container.querySelectorAll(".watermark").forEach((other) => {
         if (other === box) return;
         other.querySelector('[data-wm="on"]').checked = v.on;
         other.querySelector(".watermark__opts").hidden = !v.on;
-        other.querySelector('[data-wm="style"]').value = v.style;
         other.querySelector('[data-wm="text"]').value = v.text;
       });
       clearTimeout(timer);

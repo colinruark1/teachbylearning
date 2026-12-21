@@ -106,7 +106,7 @@ form.addEventListener("submit", (e) => {
     turns = script.turns;
     $("#langTitle").textContent = script.title;
     $("#langScenario").textContent = script.scenario;
-    document.title = `${script.title} · Teach by Learning`;
+    document.title = `${script.title} · WhatIfThatsThePoint.com`;
     start();
   } catch {
     log.innerHTML = `<li class="muted chat__loading">Couldn't load the conversation. Check your connection and reload.</li>`;

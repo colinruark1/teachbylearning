@@ -193,15 +193,17 @@ function renderChallengeWeek() {
 const challengeStatus = (key) => challengeDrafts.has(key) ? "Unsaved changes" : challenges.has(key) ? "Saved" : "Not set";
 
 // A challenge's timed sections: what to do, and for how long. Members get one timer per section.
-const stepRow = (s = { text: "", minutes: 10 }) => `<li class="challenge-step">
+const stepRow = (s = { text: "", minutes: 10 }, audio = false) => `<li class="challenge-step">
   <textarea class="field" data-step-text rows="1" maxlength="500" placeholder="What to do" aria-label="Section">${esc(s.text)}</textarea>
   <label><input class="field" data-step-min type="number" inputmode="numeric" min="1" max="180" value="${esc(s.minutes)}" aria-label="Minutes" /> min</label>
   <button type="button" class="icon-btn" data-step-remove aria-label="Remove this section">×</button>
+  ${audio ? `<label class="challenge-step__record"><input type="radio" name="recordingPhase" data-step-record ${s.record ? "checked" : ""} /> Record in this section</label>` : ""}
 </li>`;
 const readChallenge = (form) => ({
   title: form.title.value, body: form.body.value,
   steps: [...form.querySelectorAll(".challenge-step")].map((li) => ({
     text: $("[data-step-text]", li).value, minutes: Number($("[data-step-min]", li).value),
+    ...($("[data-step-record]", li)?.checked ? { record: true } : {}),
   })),
 });
 
@@ -220,8 +222,10 @@ function challengeForm(s) {
     <label class="challenge-form__field"><span class="ob-label">Details (optional)</span>
       <textarea class="field" name="body" rows="4" maxlength="2000">${esc(v.body)}</textarea></label>
     <div class="challenge-form__field"><span class="ob-label">Timed sections</span>
-      <ol class="challenge-steps">${steps.map((x) => stepRow(x)).join("")}</ol>
-      <button type="button" class="link-btn challenge-steps__add" data-step-add>+ Add a section</button></div>
+      <ol class="challenge-steps">${steps.map((x) => stepRow(x, s.challengeAudio)).join("")}</ol>
+      <button type="button" class="link-btn challenge-steps__add" data-step-add>+ Add a section</button>
+      ${s.challengeAudio ? `<label><input type="radio" name="recordingPhase" data-record-finish ${steps.some((step) => step?.record) ? "" : "checked"} /> Record after the last section</label>` : ""}
+    </div>
     <div class="challenge-form__bar">
       ${saved ? `<button type="button" class="btn btn--secondary" data-remove>Remove</button>` : ""}
       <button type="submit" class="btn btn--primary">${saved ? "Save changes" : "Add challenge"}</button>
@@ -276,13 +280,16 @@ $("#challengeForms").addEventListener("input", (e) => challengeEdited(e.target.c
 $("#challengeForms").addEventListener("click", (e) => {
   const form = e.target.closest(".challenge-form");
   const list = form && $(".challenge-steps", form);
+  const recordFinish = form && $("[data-record-finish]", form);
   if (e.target.closest("[data-step-add]")) {
     if (list.children.length >= 8) return toast("A challenge can have up to 8 sections.");
-    list.insertAdjacentHTML("beforeend", stepRow());
+    list.insertAdjacentHTML("beforeend", stepRow(undefined, Boolean(recordFinish)));
     $("[data-step-text]", list.lastElementChild).focus();
   } else if (e.target.closest("[data-step-remove]")) {
-    e.target.closest(".challenge-step").remove();
-    if (!list.children.length) list.insertAdjacentHTML("beforeend", stepRow());
+    const row = e.target.closest(".challenge-step");
+    if ($("[data-step-record]", row)?.checked) recordFinish.checked = true;
+    row.remove();
+    if (!list.children.length) list.insertAdjacentHTML("beforeend", stepRow(undefined, Boolean(recordFinish)));
   } else return;
   challengeEdited(form);
 });

@@ -132,25 +132,25 @@ const PROOF_LABELS = { photo: "Photo", link: "Link", text: "Paste it" };
 
 const communityById = (id) => (id ? SKILLS.find((s) => s.id === id) || null : null);
 
-// The community a commitment shares to: its saved choice ("none" = private), else the habit's default.
+// A saved choice of "none" or a retired community keeps the check-in private.
 const commitmentCommunity = (c) =>
-  c.community === "none" ? null : communityById(c.community) || communityById(habitById(c.habit)?.skill);
+  communityById(c.community || habitById(c.habit)?.skill);
 
-// The text of a check-in's community post: the one-line summary, pasted work or link, and reflection.
+// The summary and proof go in the post body. Reflections are shared separately as notes.
 const checkinPostBody = (h, checkin) => {
   const proof = checkin.proofType === "text" || checkin.proofType === "link" ? checkin.proof : "";
-  return [h.summary(checkin.details), proof, checkin.reflection].filter(Boolean).join("\n\n").slice(0, 4000);
+  return [h.summary(checkin.details), proof].filter(Boolean).join("\n\n").slice(0, 4000);
 };
 
 // Posts a check-in to the community its commitment shares to (api/communities.js). The server
 // picks the community and subtopic, attaches the proof photo, and posts each check-in only once.
 // audience: { visibility: public|unlisted|private, groups: [ids] } (audience.js).
-async function shareCheckin(h, checkin, audience = {}) {
+async function shareCheckin(h, checkin, audience = {}, shareNotes = true) {
   let res;
   try {
     res = await fetch("/api/communities/share", {
       method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ checkinId: checkin.id, body: checkinPostBody(h, checkin), ...audience }),
+      body: JSON.stringify({ checkinId: checkin.id, body: checkinPostBody(h, checkin), ...audience, shareNotes }),
     });
   } catch {
     throw new Error("Can't reach the server.");

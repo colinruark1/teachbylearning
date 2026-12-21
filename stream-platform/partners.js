@@ -63,7 +63,7 @@ async function load() {
 
 function renderMe() {
   const p = S.portfolios[slug], name = p.profile.Name;
-  document.title = `${first(name)}: find an accountability partner · Teach by Learning`;
+  document.title = `${first(name)}: find an accountability partner · WhatIfThatsThePoint.com`;
   $("#ptClock").textContent = `Demo · it's ${fmt(S.asOf, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}`;
   const av = $("#ptAvatar");
   av.style.setProperty("--hue", hueFor(name));

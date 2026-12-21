@@ -133,7 +133,7 @@ function yourGroupsPanel() {
     ${mine.length
       ? `<ul class="discussion-list">${mine.map((g) => `<li><a href="${groupHref(g.id, g.pending ? "members" : "")}">
           <span class="discussion-list__title">${esc(g.name)}</span>
-          <span class="muted">${skillById(g.skill)?.name || ""} · ${g.status === "pending" ? "Request sent" : plural(g.members, "member")}${
+          <span class="muted">${skillById(g.skill)?.name || "Archived community"} · ${g.status === "pending" ? "Request sent" : plural(g.members, "member")}${
             g.pending ? ` · <strong>${plural(g.pending, "request")} waiting</strong>` : ""}</span></a></li>`).join("")}</ul>`
       : `<p class="muted">Groups are smaller circles inside a community, for sharing with a few people instead of everyone. Open a community's Groups tab to join or start one.</p>`}
   </section>`;
@@ -202,16 +202,17 @@ const sortGroupPosts = (posts) => posts.sort((a, b) => (b.pinned - a.pinned) || 
 function groupFeedHTML(g, s, tab) {
   const posts = groupPage.posts;
   if (!posts) return `<p class="empty">Loading posts…</p>`;
-  const cantPost = `<p class="muted group-note">Only the group's admins post here. You can like and comment.</p>`;
+  const cantPost = s ? `<p class="muted group-note">Only the group's admins post here. You can like and comment.</p>`
+    : `<p class="muted group-note">This community is archived. You can still read the group's posts.</p>`;
   if (tab === "forum") {
     const threads = posts.filter((p) => p.kind === "thread");
-    return `${g.canPost ? threadComposer(s, null) : cantPost}
-      ${threads.length ? `<ul class="thread-list">${threads.map(threadRow).join("")}</ul>` : `<p class="empty">No discussions yet. Ask the group something!</p>`}`;
+    return `${g.canPost && s ? threadComposer(s, null) : cantPost}
+      ${threads.length ? `<ul class="thread-list">${threads.map(threadRow).join("")}</ul>` : `<p class="empty">No discussions yet.${s ? " Ask the group something!" : ""}</p>`}`;
   }
   const progress = posts.filter((p) => p.kind === "progress");
-  return `${g.canPost ? progressComposer(s, null) : cantPost}
+  return `${g.canPost && s ? `<button type="button" class="btn btn--primary" data-action="compose-post">Create post</button>` : cantPost}
     ${progress.length ? `<div class="feed">${progress.map((p) => postCard(p, false)).join("")}</div>`
-      : `<p class="empty">Nothing shared yet. Post an update, or share a check-in from Today with ${esc(g.name)}.</p>`}`;
+      : `<p class="empty">Nothing shared yet.${s ? ` Post an update, or share a check-in from Today with ${esc(g.name)}.` : ""}</p>`}`;
 }
 
 function memberActions(g, m) {
@@ -307,7 +308,7 @@ function renderGroup() {
   }
   if (!groupPage.data) {
     document.title = "Group · Communities";
-    main.innerHTML = `<a class="back-link" href="#">← All communities</a>
+    main.innerHTML = `<a class="back-link" href="#browse">← All communities</a>
       <p class="empty">${groupPage.error ? esc(groupPage.error) : "Loading the group…"}</p>`;
     return;
   }
@@ -316,7 +317,7 @@ function renderGroup() {
   const s = skillById(g.skill);
   view.skill = s;
   renderSidenav();
-  document.title = `${g.name} · ${s.name}`;
+  document.title = `${g.name} · ${s?.name || "Communities"}`;
   const member = g.status === "active";
   const adminTab = ["invites", "settings"].includes(view.tab);
   const tab = member && (!adminTab || g.isAdmin) ? view.tab : "progress";
@@ -326,12 +327,12 @@ function renderGroup() {
     `<a class="tab ${tab === t ? "is-active" : ""}" href="${groupHref(g.id, t)}">${label}${n == null ? "" : ` <span class="tab__count">${n}</span>`}</a>`;
 
   main.innerHTML = `
-    <a class="back-link" href="${skillHref(s.id, { tab: "groups" })}">← ${esc(s.name)} groups</a>
+    <a class="back-link" href="${s ? skillHref(s.id, { tab: "groups" }) : "#browse"}">← ${s ? `${esc(s.name)} groups` : "All communities"}</a>
     <header class="skill-head group-head">
       ${groupAvatar(g, "group-avatar--lg")}
       <div class="skill-head__text">
         <h1 class="skill-head__name">${esc(g.name)}</h1>
-        <p class="skill-head__stats">${ACCESS_INFO[g.access].label} · ${plural(g.members, "member")} · in <a href="${skillHref(s.id)}">${esc(s.name)}</a>${g.role ? ` · ${YOUR_ROLE[g.role]}` : ""}</p>
+        <p class="skill-head__stats">${ACCESS_INFO[g.access].label} · ${plural(g.members, "member")}${s ? ` · in <a href="${skillHref(s.id)}">${esc(s.name)}</a>` : ""}${g.role ? ` · ${YOUR_ROLE[g.role]}` : ""}</p>
         ${g.description ? `<p class="skill-head__blurb">${esc(g.description)}</p>` : ""}
       </div>
       ${groupButtonsHTML(g)}
@@ -373,7 +374,7 @@ function renderInvite() {
   }
   const d = invitePage.data;
   if (!d) {
-    main.innerHTML = `<a class="back-link" href="#">← All communities</a>
+    main.innerHTML = `<a class="back-link" href="#browse">← All communities</a>
       <p class="empty">${invitePage.error ? esc(invitePage.error) : "Opening your invite…"}</p>`;
     return;
   }

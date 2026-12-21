@@ -32,13 +32,14 @@ const Audience = (() => {
 
   let seq = 0;
   // value: { visibility, groups: [ids] }. groups: the [{ id, name }] the user can post to.
-  // skill: the community's SKILLS entry, for wording and the "start a group" link.
+  // skill: the community's SKILLS entry, if it's still active.
   function html(value, groups, skill, { legend = "Who can see this" } = {}) {
     const name = `aud${++seq}`;
     const v = LABELS[value?.visibility] ? value.visibility : "public";
     const picked = new Set((value?.groups || []).map(Number));
     const names = groups.filter((g) => picked.has(g.id)).map((g) => g.name);
-    return `<fieldset class="audience" data-audience data-community="${e(skill.name)}">
+    const community = skill?.name || "the community";
+    return `<fieldset class="audience" data-audience data-community="${e(community)}">
       <legend class="audience__legend">${legend}</legend>
       <div class="audience__levels">${Object.entries(LABELS).map(([id, label]) => `
         <label class="audience__level"><input type="radio" name="${name}" value="${id}" ${id === v ? "checked" : ""} />${ICONS[id]}<span>${label}</span></label>`).join("")}
@@ -46,8 +47,8 @@ const Audience = (() => {
       ${groups.length
         ? `<div class="audience__groups"><span class="audience__sub">${ICONS.group}Also share with</span>${groups.map((g) => `
             <label class="audience__group"><input type="checkbox" value="${g.id}" data-name="${e(g.name)}" ${picked.has(g.id) ? "checked" : ""} /><span>${e(g.name)}</span></label>`).join("")}</div>`
-        : `<p class="audience__none">Want a smaller circle? <a href="${skillHref(skill.id, { tab: "groups" })}">Start or join a ${e(skill.name)} group</a>.</p>`}
-      <p class="audience__hint" data-audience-hint>${e(hint(v, names, skill.name))}</p>
+        : skill ? `<p class="audience__none">Want a smaller circle? <a href="${skillHref(skill.id, { tab: "groups" })}">Start or join a ${e(skill.name)} group</a>.</p>` : ""}
+      <p class="audience__hint" data-audience-hint>${e(hint(v, names, community))}</p>
     </fieldset>`;
   }
 

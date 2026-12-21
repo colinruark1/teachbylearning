@@ -32,7 +32,7 @@
     box.setAttribute("role", "alert");
     box.innerHTML = `
       <h1>Can't connect</h1>
-      <p>We couldn't reach Teach by Learning. Check your connection and try again.</p>
+      <p>We couldn't reach WhatIfThatsThePoint.com. Check your connection and try again.</p>
       <button type="button" class="btn btn--primary btn--lg">Try again</button>`;
     const btn = box.querySelector("button");
     btn.addEventListener("click", () => location.reload());
